@@ -64,28 +64,57 @@ const LiveProduct = mongoose.models.Product || mongoose.model('Product', livePro
 async function fetchLiveCatalogContext(messageText) {
   if (mongoose.connection.readyState !== 1) return [];
   try {
-    const budgetMatch = messageText.toLowerCase().match(/(?:under|below|less than|within|budget)\s*(?:rs\.?|inr|₹)?\s*(\d+)/);
+    const lower = messageText.toLowerCase();
+    const betweenMatch = lower.match(/between\s*(?:rs\.?|inr|₹)?\s*(\d+)\s*(?:and|to|-)\s*(?:rs\.?|inr|₹)?\s*(\d+)/);
+    const underMatch = lower.match(/(?:under|below|less than|within|budget|max)\s*(?:rs\.?|inr|₹)?\s*(\d+)/);
+    const aboveMatch = lower.match(/(?:above|over|more than|min)\s*(?:rs\.?|inr|₹)?\s*(\d+)/);
+
     const query = {};
-    if (budgetMatch) query.price = { $lte: Number(budgetMatch) };
-    const products = await LiveProduct.find(query).limit(12).lean();
+    if (betweenMatch) {
+      query.price = { $gte: Number(betweenMatch[1]), $lte: Number(betweenMatch[2]) };
+    } else if (underMatch) {
+      query.price = { $lte: Number(underMatch[1]) };
+    } else if (aboveMatch) {
+      query.price = { $gte: Number(aboveMatch[1]) };
+    }
+    if (/in stock|available/.test(lower)) {
+      query.stock = { $gt: 0 };
+    }
+
+    const sortObj = /cheap|lowest|affordable|budget/.test(lower)
+      ? { price: 1 }
+      : (/expensive|highest|premium/.test(lower) ? { price: -1 } : { createdAt: -1 });
+
+    const products = await LiveProduct.find(query).sort(sortObj).limit(20).lean();
     if (!products.length) return [];
 
-    const words = messageText.toLowerCase().split(/\W+/).filter(w => w.length > 2);
-    const scored = products.map(p => {
+    const stopWords = new Set(['show', 'find', 'give', 'want', 'need', 'looking', 'for', 'the', 'and', 'with', 'under', 'below', 'above', 'between', 'price', 'rupees', 'inr', 'products', 'items', 'some', 'any', 'best', 'top']);
+    const words = lower.split(/\W+/).filter(w => w.length > 2 && !stopWords.has(w) && !/^\d+$/.test(w));
+
+    const scored = products.map((p, idx) => {
       const hay = ((p.name || '') + ' ' + (p.category || '') + ' ' + (p.description || '')).toLowerCase();
       let hits = 0;
       words.forEach(w => { if (hay.includes(w)) hits += 1; });
-      const score = budgetMatch ? Math.max(0.65, 0.5 + hits * 0.15) : (hits > 0 ? 0.5 + hits * 0.15 : 0.25);
+      const hasFilter = Boolean(betweenMatch || underMatch || aboveMatch || /cheap|lowest|affordable|top|best|recommend|gift|show/.test(lower));
+      const score = hits > 0
+        ? Math.min(0.99, 0.58 + hits * 0.14)
+        : (hasFilter ? Math.max(0.50, 0.72 - idx * 0.04) : 0.20);
       return {
         id: String(p._id),
         type: 'product',
         title: p.name,
-        score: Math.min(0.99, score),
-        metadata: { category: p.category || 'ARPIARES', price_inr: p.price || 0, stock: typeof p.stock === 'number' ? p.stock : 10 },
-        text: p.name + ' (' + (p.category || 'ARPIARES') + ') — Price: ₹' + p.price + ', Stock: ' + (p.stock ?? 10) + '. ' + (p.description || '')
+        score,
+        metadata: {
+          _id: String(p._id),
+          category: p.category || 'ARPIARES',
+          price_inr: p.price || 0,
+          stock: typeof p.stock === 'number' ? p.stock : 10
+        },
+        text: p.name + ' [Category: ' + (p.category || 'ARPIARES') + ', Price: ₹' + p.price + ', Stock: ' + (p.stock ?? 10) + '] — ' + (p.description || 'Handpicked ARPIARES item.')
       };
     });
-    return scored.filter(s => s.score >= 0.45).sort((a, b) => b.score - a.score).slice(0, 3);
+
+    return scored.filter(s => s.score >= 0.48).sort((a, b) => b.score - a.score).slice(0, 4);
   } catch (e) {
     return [];
   }
@@ -321,6 +350,59 @@ app.use(['/api/auth/register', '/api/auth/login', '/api/auth/me', '/api/auth/pro
   }
 });
 
+
+const chatFeedbackSchema = new mongoose.Schema({
+  name: { type: String, default: 'ARPIARES Shopper' },
+  rating: { type: Number, min: 1, max: 5, required: true },
+  mood: { type: String, default: 'happy' },
+  comment: { type: String, default: '' },
+  turnCount: { type: Number, default: 1 },
+  lastTopic: { type: String, default: '' },
+  createdAt: { type: Date, default: Date.now }
+});
+const ChatFeedbackModel = mongoose.models.ChatFeedback || mongoose.model('ChatFeedback', chatFeedbackSchema);
+
+app.post('/api/chat-feedback', optionalAuth, async (req, res) => {
+  try {
+    const body = req.body || {};
+    const name = String(body.name || (req.user && req.user.name) || 'ARPIARES Shopper').slice(0, 80);
+    const rating = Math.min(5, Math.max(1, Number(body.rating) || 5));
+    const mood = String(body.mood || 'happy').slice(0, 30);
+    const comment = String(body.comment || '').slice(0, 500);
+    const turnCount = Number(body.turnCount) || 1;
+    const lastTopic = String(body.lastTopic || '').slice(0, 120);
+
+    if (mongoose.connection.readyState === 1) {
+      await ChatFeedbackModel.create({ name, rating, mood, comment, turnCount, lastTopic });
+    }
+
+    // Also forward to Track A /api/feedback so Admin Control Room displays it immediately
+    try {
+      const headers = { 'Content-Type': 'application/json' };
+      if (req.headers['authorization']) headers['Authorization'] = req.headers['authorization'];
+      await fetch(TRACK_A_STORE + '/api/feedback', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ name, rating, comment })
+      });
+    } catch (_) {}
+
+    res.json({ success: true, message: 'Feedback saved to Admin Dashboard.' });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.get('/api/chat-feedback', async (req, res) => {
+  try {
+    if (mongoose.connection.readyState !== 1) return res.json({ success: true, feedback: [] });
+    const list = await ChatFeedbackModel.find().sort({ createdAt: -1 }).limit(50).lean();
+    res.json({ success: true, feedback: list });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
 app.get('/api/health', (req, res) => {
   res.json({
     status: 'ok',
@@ -378,8 +460,9 @@ app.post('/api/chat', optionalAuth, async (req, res) => {
     const message = guard.sanitized;
 
     // Milestone 27: Response cache lookup
-    const isPersonalOrderQuery = /order|track|status|my /i.test(message);
-    const cached = isPersonalOrderQuery ? null : getCachedResponse(message);
+    const hasHistory = Array.isArray(req.body && req.body.history) && req.body.history.length > 0;
+    const isDynamicQuery = hasHistory || /order|track|status|my |product|gift|under|below|between|above|stock|price|cheap|top|show/i.test(message);
+    const cached = isDynamicQuery ? null : getCachedResponse(message);
     if (cached) {
       logUsage({ userId, cached: true });
       return res.json({ ...cached, cached: true });

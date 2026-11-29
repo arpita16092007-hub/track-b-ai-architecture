@@ -445,6 +445,7 @@ for (var i = 0; i < endpoints.length; i++) {
         productHits.slice(0, 3).forEach(function (src) {
           var meta = src.metadata || {};
           replyNodes.push(buildProductCard({
+            _id: meta._id || src.id || "",
             name: src.title,
             category: meta.category || "ARPIARES",
             price: meta.price_inr || 0,
