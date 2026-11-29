@@ -216,7 +216,6 @@ body.insertAdjacentHTML(
 body.scrollTop = body.scrollHeight;
 try {
 const data = await callArpiBotAPI({
-sessionId: getSessionId(),
 message: text,
 customerName: user?.name || "Guest Shopper",
 customerEmail: user?.email || ""
@@ -315,8 +314,7 @@ try {
 const res = await apiRequest("/api/support/feedback", {
 method: "POST",
 body: JSON.stringify({
-sessionId: getSessionId(),
-customerName: user?.name || "Guest Shopper",
+message: text,
 customerEmail: user?.email || "",
 category,
 rating,
@@ -344,8 +342,7 @@ try {
 await apiRequest("/api/support/chat/feedback", {
 method: "POST",
 body: JSON.stringify({
-sessionId: getSessionId(),
-messageIndex: idx,
+message: text,
 feedback
 })
 });
