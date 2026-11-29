@@ -11,13 +11,20 @@ const { parseUserInput } = require('./utils/inputParser');
 const { retrieveContext } = require('./rag/retriever');
 const { verifyToken, optionalAuth } = require('./middleware/auth');
 const { saveChatTurn, getUserHistory } = require('./models/ChatHistory');
+const { checkInputGuardrail } = require('./utils/guardrail');
+const {
+  getCachedResponse,
+  setCachedResponse,
+  checkRateLimit,
+  logUsage,
+  getUsageStats
+} = require('./utils/costControl');
 
 const app = express();
 app.use(cors());
 app.use(express.json({ limit: '1mb' }));
 app.use(express.static(path.join(__dirname, '..', '..', 'frontend')));
 
-// Connect to Track A MongoDB if configured
 if (process.env.MONGO_URI) {
   mongoose
     .connect(process.env.MONGO_URI, { serverSelectionTimeoutMS: 4000 })
@@ -109,6 +116,7 @@ async function generateGroundedReply(userMessage, retrievedChunks) {
         },
         body: JSON.stringify({
           model: modelId,
+          max_tokens: 320, // Milestone 27: Token cap
           response_format: { type: 'json_object' },
           messages: [
             { role: 'system', content: SYSTEM_PROMPT },
@@ -132,16 +140,19 @@ async function generateGroundedReply(userMessage, retrievedChunks) {
   throw new Error('No LLM provider configured.');
 }
 
-// Health & API status
 app.get('/api/health', (req, res) => {
   res.json({
     status: 'ok',
-    milestonesCompleted: 23,
+    milestonesCompleted: 27,
     mongoConnected: mongoose.connection.readyState === 1
   });
 });
 
-// Track A compatible JWT token helper for Postman / UI testing
+// Milestone 27: Usage & Cache metrics endpoint
+app.get('/api/usage', (req, res) => {
+  res.json({ success: true, usage: getUsageStats() });
+});
+
 app.post('/api/auth/demo-token', (req, res) => {
   const email = (req.body && req.body.email) || 'arpita@arpiares.in';
   const name = (req.body && req.body.name) || 'Arpita';
@@ -150,7 +161,6 @@ app.post('/api/auth/demo-token', (req, res) => {
   res.json({ success: true, token, user: { id: userId, email, name } });
 });
 
-// Milestone 19: File/Text parsing endpoint
 app.post('/api/parse-input', upload.single('file'), async (req, res) => {
   try {
     const parsed = await parseUserInput({
@@ -163,41 +173,60 @@ app.post('/api/parse-input', upload.single('file'), async (req, res) => {
   }
 });
 
-// Milestones 21-23: Validated RAG Chat endpoint with History Persistence
 app.post('/api/chat', optionalAuth, async (req, res) => {
   try {
-    const message = req.body && typeof req.body.message === 'string' ? req.body.message.trim() : '';
-    const sessionId = (req.body && req.body.sessionId) || 'default';
+    const userId = req.user ? req.user.id : (req.ip || 'guest');
 
-    if (!message) {
-      return res.status(400).json({ success: false, error: 'Message is required and cannot be empty.' });
+    // Milestone 27: Rate limiting per user/IP
+    const rate = checkRateLimit(userId);
+    if (!rate.allowed) {
+      return res.status(429).json({
+        success: false,
+        error: `Rate limit exceeded. Try again in ${rate.retryAfterSec}s.`
+      });
     }
-    if (message.length > 1000) {
-      return res.status(400).json({ success: false, error: 'Message exceeds maximum length of 1000 characters.' });
+
+    // Milestone 26: Guardrail check
+    const rawMessage = req.body && req.body.message;
+    const guard = checkInputGuardrail(rawMessage);
+    if (!guard.allowed) {
+      logUsage({ userId, guardrailBlocked: true });
+      return res.status(400).json({ success: false, blocked: true, error: guard.reason });
+    }
+
+    const message = guard.sanitized;
+
+    // Milestone 27: Response cache lookup
+    const cached = getCachedResponse(message);
+    if (cached) {
+      logUsage({ userId, cached: true });
+      return res.json({ ...cached, cached: true });
     }
 
     const retrievedSources = await retrieveContext(message, 3);
     const { data, provider } = await generateGroundedReply(message, retrievedSources);
 
-    // Save session turn if authenticated (or guest session)
-    const userId = req.user ? req.user.id : 'guest';
-    const userEmail = req.user ? req.user.email : 'guest@arpiares.in';
-    await saveChatTurn({
-      userId,
-      userEmail,
-      sessionId,
-      userMessage: message,
-      aiResponse: data,
-      provider
-    });
-
-    res.json({
+    const responsePayload = {
       success: true,
       authenticatedUser: req.user || null,
       provider,
       result: data,
       retrievedSources
+    };
+
+    setCachedResponse(message, responsePayload);
+    logUsage({ userId, cached: false });
+
+    await saveChatTurn({
+      userId,
+      userEmail: req.user ? req.user.email : 'guest@arpiares.in',
+      sessionId: (req.body && req.body.sessionId) || 'default',
+      userMessage: message,
+      aiResponse: data,
+      provider
     });
+
+    res.json({ ...responsePayload, cached: false });
   } catch (error) {
     console.error('API Error:', error.message);
     const status = error.message.includes('timed out') ? 504 : 500;
@@ -205,7 +234,6 @@ app.post('/api/chat', optionalAuth, async (req, res) => {
   }
 });
 
-// Milestone 23: Login-protected user history endpoint
 app.get('/api/history', verifyToken, async (req, res) => {
   try {
     const history = await getUserHistory(req.user.id, 25);
@@ -220,7 +248,6 @@ app.get('/api/history', verifyToken, async (req, res) => {
   }
 });
 
-// Global error handler (handles oversized files / invalid JSON)
 app.use((err, req, res, next) => {
   if (err instanceof multer.MulterError) {
     return res.status(400).json({ success: false, error: 'File upload error: ' + err.message });
@@ -233,5 +260,5 @@ app.use((err, req, res, next) => {
 
 const PORT = process.env.PORT || 5055;
 app.listen(PORT, () => {
-  console.log('ArpiBot AI (Milestones 22-23 API + Auth + History) running on http://localhost:' + PORT);
+  console.log('ArpiBot AI (Milestones 26-27 Guardrails + Cache + RateLimit) running on http://localhost:' + PORT);
 });
