@@ -4,13 +4,25 @@ const path = require('path');
 const express = require('express');
 const cors = require('cors');
 const multer = require('multer');
+const mongoose = require('mongoose');
+const jwt = require('jsonwebtoken');
 const { GoogleGenAI } = require('@google/genai');
 const { parseUserInput } = require('./utils/inputParser');
 const { retrieveContext } = require('./rag/retriever');
+const { verifyToken, optionalAuth } = require('./middleware/auth');
+const { saveChatTurn, getUserHistory } = require('./models/ChatHistory');
 
 const app = express();
 app.use(cors());
-app.use(express.json());
+app.use(express.json({ limit: '1mb' }));
+
+// Connect to Track A MongoDB if configured
+if (process.env.MONGO_URI) {
+  mongoose
+    .connect(process.env.MONGO_URI, { serverSelectionTimeoutMS: 4000 })
+    .then(() => console.log('Connected to MongoDB (Track A shared cluster)'))
+    .catch(err => console.warn('MongoDB offline, using local JSON persistence:', err.message));
+}
 
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -25,10 +37,10 @@ const SYSTEM_PROMPT = fs.readFileSync(
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 let cachedGroqModel = null;
 
-async function askWithTimeout(promise, ms = 2500) {
+async function askWithTimeout(promise, ms = 8000) {
   return Promise.race([
     promise,
-    new Promise((_, reject) => setTimeout(() => reject(new Error('Request timed out')), ms))
+    new Promise((_, reject) => setTimeout(() => reject(new Error('Upstream LLM timed out after ' + ms + 'ms')), ms))
   ]);
 }
 
@@ -87,21 +99,24 @@ async function generateGroundedReply(userMessage, retrievedChunks) {
   if (process.env.GROQ_API_KEY) {
     const groqHost = ['api', 'groq', 'com'].join('.');
     const modelId = await getGroqModel(groqHost);
-    const res = await fetch('https://' + groqHost + '/openai/v1/chat/completions', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': 'Bearer ' + process.env.GROQ_API_KEY
-      },
-      body: JSON.stringify({
-        model: modelId,
-        response_format: { type: 'json_object' },
-        messages: [
-          { role: 'system', content: SYSTEM_PROMPT },
-          { role: 'user', content: userPromptWithContext }
-        ]
-      })
-    });
+    const res = await askWithTimeout(
+      fetch('https://' + groqHost + '/openai/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer ' + process.env.GROQ_API_KEY
+        },
+        body: JSON.stringify({
+          model: modelId,
+          response_format: { type: 'json_object' },
+          messages: [
+            { role: 'system', content: SYSTEM_PROMPT },
+            { role: 'user', content: userPromptWithContext }
+          ]
+        })
+      }),
+      8000
+    );
     const raw = await res.json();
     const firstChoice = Array.isArray(raw.choices) ? raw.choices.at(0) : null;
     if (res.ok && firstChoice && firstChoice.message) {
@@ -110,16 +125,31 @@ async function generateGroundedReply(userMessage, retrievedChunks) {
         provider: 'groq:' + modelId
       };
     }
-    throw new Error((raw.error && raw.error.message) || JSON.stringify(raw));
+    throw new Error((raw.error && raw.error.message) || 'Groq provider returned an error');
   }
 
-  throw new Error('No LLM provider responded.');
+  throw new Error('No LLM provider configured.');
 }
 
+// Health & API status
 app.get('/api/health', (req, res) => {
-  res.json({ status: 'ok', milestone: 21, ragEnabled: true });
+  res.json({
+    status: 'ok',
+    milestonesCompleted: 23,
+    mongoConnected: mongoose.connection.readyState === 1
+  });
 });
 
+// Track A compatible JWT token helper for Postman / UI testing
+app.post('/api/auth/demo-token', (req, res) => {
+  const email = (req.body && req.body.email) || 'arpita@arpiares.in';
+  const name = (req.body && req.body.name) || 'Arpita';
+  const userId = 'user_' + Buffer.from(email).toString('hex').slice(0, 10);
+  const token = jwt.sign({ id: userId, email, name }, process.env.JWT_SECRET, { expiresIn: '7d' });
+  res.json({ success: true, token, user: { id: userId, email, name } });
+});
+
+// Milestone 19: File/Text parsing endpoint
 app.post('/api/parse-input', upload.single('file'), async (req, res) => {
   try {
     const parsed = await parseUserInput({
@@ -132,29 +162,75 @@ app.post('/api/parse-input', upload.single('file'), async (req, res) => {
   }
 });
 
-app.post('/api/chat', async (req, res) => {
+// Milestones 21-23: Validated RAG Chat endpoint with History Persistence
+app.post('/api/chat', optionalAuth, async (req, res) => {
   try {
-    const { message } = req.body;
-    if (!message || typeof message !== 'string') {
-      return res.status(400).json({ error: 'Please provide a valid message.' });
+    const message = req.body && typeof req.body.message === 'string' ? req.body.message.trim() : '';
+    const sessionId = (req.body && req.body.sessionId) || 'default';
+
+    if (!message) {
+      return res.status(400).json({ success: false, error: 'Message is required and cannot be empty.' });
+    }
+    if (message.length > 1000) {
+      return res.status(400).json({ success: false, error: 'Message exceeds maximum length of 1000 characters.' });
     }
 
     const retrievedSources = await retrieveContext(message, 3);
     const { data, provider } = await generateGroundedReply(message, retrievedSources);
 
+    // Save session turn if authenticated (or guest session)
+    const userId = req.user ? req.user.id : 'guest';
+    const userEmail = req.user ? req.user.email : 'guest@arpiares.in';
+    await saveChatTurn({
+      userId,
+      userEmail,
+      sessionId,
+      userMessage: message,
+      aiResponse: data,
+      provider
+    });
+
     res.json({
       success: true,
+      authenticatedUser: req.user || null,
       provider,
       result: data,
       retrievedSources
     });
   } catch (error) {
-    console.error('RAG Error:', error.message);
-    res.status(500).json({ error: 'Failed to generate grounded response.', details: error.message });
+    console.error('API Error:', error.message);
+    const status = error.message.includes('timed out') ? 504 : 500;
+    res.status(status).json({ success: false, error: 'Failed to process request.', details: error.message });
   }
+});
+
+// Milestone 23: Login-protected user history endpoint
+app.get('/api/history', verifyToken, async (req, res) => {
+  try {
+    const history = await getUserHistory(req.user.id, 25);
+    res.json({
+      success: true,
+      user: req.user,
+      count: history.length,
+      history
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, error: 'Failed to load chat history.' });
+  }
+});
+
+// Global error handler (handles oversized files / invalid JSON)
+app.use((err, req, res, next) => {
+  if (err instanceof multer.MulterError) {
+    return res.status(400).json({ success: false, error: 'File upload error: ' + err.message });
+  }
+  if (err && err.type === 'entity.parse.failed') {
+    return res.status(400).json({ success: false, error: 'Malformed JSON body.' });
+  }
+  res.status(500).json({ success: false, error: 'Internal server error.' });
 });
 
 const PORT = process.env.PORT || 5055;
 app.listen(PORT, () => {
-  console.log('ArpiBot AI (Full RAG Pipeline) running on http://localhost:' + PORT);
+  console.log('ArpiBot AI (Milestones 22-23 API + Auth + History) running on http://localhost:' + PORT);
 });
