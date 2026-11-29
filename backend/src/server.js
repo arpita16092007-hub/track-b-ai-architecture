@@ -251,6 +251,33 @@ app.get('/api/categories', async (req, res) => {
   }
 });
 
+
+// Proxy Track A storefront routes (auth, cart, orders, feedback, uploads) seamlessly
+app.use(['/api/auth/register', '/api/auth/login', '/api/auth/me', '/api/auth/profile', '/api/cart', '/api/orders', '/api/feedback', '/api/support', '/api/admin', '/uploads'], async (req, res) => {
+  try {
+    const targetUrl = TRACK_A_STORE + req.originalUrl;
+    const headers = {};
+    if (req.headers['content-type']) headers['Content-Type'] = req.headers['content-type'];
+    if (req.headers['authorization']) headers['Authorization'] = req.headers['authorization'];
+    const opts = { method: req.method, headers };
+    if (req.method !== 'GET' && req.method !== 'HEAD' && req.body && Object.keys(req.body).length > 0) {
+      opts.body = JSON.stringify(req.body);
+    }
+    const upstream = await fetch(targetUrl, opts);
+    const contentType = upstream.headers.get('content-type') || '';
+    res.status(upstream.status);
+    if (contentType.includes('application/json')) {
+      const json = await upstream.json();
+      return res.json(json);
+    }
+    const buf = Buffer.from(await upstream.arrayBuffer());
+    if (contentType) res.setHeader('Content-Type', contentType);
+    return res.send(buf);
+  } catch (err) {
+    return res.status(502).json({ message: 'Storefront service waking up, please retry in a moment.' });
+  }
+});
+
 app.get('/api/health', (req, res) => {
   res.json({
     status: 'ok',
