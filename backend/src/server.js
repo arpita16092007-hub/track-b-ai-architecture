@@ -1,4 +1,6 @@
 require('dotenv').config({ path: __dirname + '/../.env' });
+const fs = require('fs');
+const path = require('path');
 const express = require('express');
 const cors = require('cors');
 const { GoogleGenAI } = require('@google/genai');
@@ -7,9 +9,15 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 
-const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+const SYSTEM_PROMPT = fs.readFileSync(
+  path.join(__dirname, 'prompts', 'arpibot-system.txt'),
+  'utf8'
+);
 
-async function askWithTimeout(promise, ms = 4000) {
+const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+let cachedGroqModel = null;
+
+async function askWithTimeout(promise, ms = 2500) {
   return Promise.race([
     promise,
     new Promise((_, reject) => setTimeout(() => reject(new Error('Request timed out')), ms))
@@ -17,6 +25,7 @@ async function askWithTimeout(promise, ms = 4000) {
 }
 
 async function getGroqModel(groqHost) {
+  if (cachedGroqModel) return cachedGroqModel;
   const res = await fetch('https://' + groqHost + '/openai/v1/models', {
     headers: { 'Authorization': 'Bearer ' + process.env.GROQ_API_KEY }
   });
@@ -24,26 +33,37 @@ async function getGroqModel(groqHost) {
   const ids = (data.data || [])
     .map(m => m.id)
     .filter(id => !id.includes('whisper') && !id.includes('guard') && !id.includes('tts'));
-  return ids[0] || 'llama-3.1-8b-instant';
+  cachedGroqModel = ids[0] || 'llama-3.1-8b-instant';
+  return cachedGroqModel;
 }
 
-async function generateReply(prompt) {
-  // 1. Try Gemini Interactions API (with 4s timeout)
+function extractJSON(rawText) {
+  const cleaned = rawText.replace(/```json\s*/gi, '').replace(/```\s*/g, '').trim();
+  const start = cleaned.indexOf('{');
+  const end = cleaned.lastIndexOf('}');
+  if (start !== -1 && end !== -1) {
+    return JSON.parse(cleaned.slice(start, end + 1));
+  }
+  return JSON.parse(cleaned);
+}
+
+async function generateStructuredReply(userMessage) {
+  const fullPrompt = `${SYSTEM_PROMPT}\n\nUser Message: ${userMessage}`;
+
   if (process.env.GEMINI_API_KEY) {
     try {
       const interaction = await askWithTimeout(
-        ai.interactions.create({ model: 'gemini-3.8-flash', input: prompt }),
-        4000
+        ai.interactions.create({ model: 'gemini-3.8-flash', input: fullPrompt }),
+        2500
       );
       if (interaction.output_text) {
-        return { text: interaction.output_text, provider: 'gemini-3.8-flash' };
+        return { data: extractJSON(interaction.output_text), provider: 'gemini-3.8-flash' };
       }
     } catch (err) {
-      console.warn('Gemini busy/timeout:', err.message);
+      // Fall through cleanly to Groq
     }
   }
 
-  // 2. Fallback to Groq Free Tier (auto-picks first active chat model)
   if (process.env.GROQ_API_KEY) {
     const groqHost = ['api', 'groq', 'com'].join('.');
     const modelId = await getGroqModel(groqHost);
@@ -55,25 +75,28 @@ async function generateReply(prompt) {
       },
       body: JSON.stringify({
         model: modelId,
-        messages: [{ role: 'user', content: prompt }]
+        response_format: { type: 'json_object' },
+        messages: [
+          { role: 'system', content: SYSTEM_PROMPT },
+          { role: 'user', content: userMessage }
+        ]
       })
     });
-    const data = await res.json();
-    if (res.ok && data.choices && data.choices[0] && data.choices[0].message) {
-      return { text: data.choices[0].message.content, provider: 'groq:' + modelId };
+    const raw = await res.json();
+    if (res.ok && raw.choices && raw.choices[0] && raw.choices[0].message) {
+      return {
+        data: extractJSON(raw.choices[0].message.content),
+        provider: 'groq:' + modelId
+      };
     }
-    throw new Error((data.error && data.error.message) || 'Groq API error');
+    throw new Error((raw.error && raw.error.message) || 'Groq API error');
   }
 
   throw new Error('No LLM provider responded.');
 }
 
 app.get('/api/health', (req, res) => {
-  res.json({
-    status: 'ok',
-    geminiConfigured: Boolean(process.env.GEMINI_API_KEY),
-    groqConfigured: Boolean(process.env.GROQ_API_KEY)
-  });
+  res.json({ status: 'ok', milestone: 18, structuredJson: true });
 });
 
 app.post('/api/chat', async (req, res) => {
@@ -82,17 +105,15 @@ app.post('/api/chat', async (req, res) => {
     if (!message || typeof message !== 'string') {
       return res.status(400).json({ error: 'Please provide a valid message.' });
     }
-    const { text, provider } = await generateReply(
-      'You are ArpiBot, a helpful e-commerce assistant for ARPIARES. Answer briefly: ' + message
-    );
-    res.json({ reply: text, provider });
+    const { data, provider } = await generateStructuredReply(message);
+    res.json({ success: true, provider, result: data });
   } catch (error) {
-    console.error('LLM Error:', error.message);
-    res.status(503).json({ error: 'LLM service unavailable.', details: error.message });
+    console.error('Structured Output Error:', error.message);
+    res.status(500).json({ error: 'Failed to generate structured JSON.', details: error.message });
   }
 });
 
 const PORT = process.env.PORT || 5055;
 app.listen(PORT, () => {
-  console.log('ArpiBot AI server running on http://localhost:' + PORT);
+  console.log('ArpiBot AI (Structured JSON) running on http://localhost:' + PORT);
 });

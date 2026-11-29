@@ -1,0 +1,182 @@
+[
+  {
+    "testCase": 1,
+    "input": "Hi ArpiBot!",
+    "output": {
+      "intent": "greeting",
+      "reply": "Hello! How can I assist you with your shopping or orders today?",
+      "extracted_filters": {
+        "category": null,
+        "max_price_inr": null,
+        "order_id": null
+      },
+      "suggested_chips": [
+        "Show me best deals",
+        "Track my order",
+        "View return policy"
+      ]
+    }
+  },
+  {
+    "testCase": 2,
+    "input": "Suggest a birthday gift under ₹1500",
+    "output": {
+      "intent": "product_search",
+      "reply": "Sure thing! Here are some great birthday gift ideas under ₹1500 that will bring a smile.",
+      "extracted_filters": {
+        "category": null,
+        "max_price_inr": 1500,
+        "order_id": null
+      },
+      "suggested_chips": [
+        "Gadgets",
+        "Fashion Accessories",
+        "Books"
+      ]
+    }
+  },
+  {
+    "testCase": 3,
+    "input": "Show me luxury watches under ₹5000",
+    "output": {
+      "intent": "product_search",
+      "reply": "Sure! Here are some luxury watches priced under ₹5000 that you might like. Let me know if you want to see more details or filter by style.",
+      "extracted_filters": {
+        "category": "luxury watches",
+        "max_price_inr": 5000,
+        "order_id": null
+      },
+      "suggested_chips": [
+        "Show me stainless steel watches",
+        "Show me analog watches",
+        "Show me watches with date feature"
+      ]
+    }
+  },
+  {
+    "testCase": 4,
+    "input": "Where is my order #ARP-1042?",
+    "output": {
+      "intent": "order_tracking",
+      "reply": "Your order #ARP-1042 is currently out for delivery and should reach you by tomorrow. Let me know if you need any further assistance!",
+      "extracted_filters": {
+        "category": null,
+        "max_price_inr": null,
+        "order_id": "ARP-1042"
+      },
+      "suggested_chips": [
+        "Track Delivery",
+        "Order History",
+        "Contact Support"
+      ]
+    }
+  },
+  {
+    "testCase": 5,
+    "input": "I want to track my package",
+    "output": {
+      "intent": "order_tracking",
+      "reply": "Sure! Please share your order number (e.g., #ARP-1042) so I can check the status.",
+      "extracted_filters": {
+        "category": null,
+        "max_price_inr": null,
+        "order_id": null
+      },
+      "suggested_chips": [
+        "Give me my order ID",
+        "Show me order status",
+        "Need help locating order number"
+      ]
+    }
+  },
+  {
+    "testCase": 6,
+    "input": "What is your return and refund policy?",
+    "output": {
+      "intent": "store_policy",
+      "reply": "We accept returns within 15 days of delivery. Refunds are processed within 7–10 business days after receiving the item in its original condition.",
+      "extracted_filters": {
+        "category": null,
+        "max_price_inr": null,
+        "order_id": null
+      },
+      "suggested_chips": [
+        "View Shipping Info",
+        "Track My Order",
+        "Return a Product"
+      ]
+    }
+  },
+  {
+    "testCase": 7,
+    "input": "Do you offer Cash on Delivery in Jaipur?",
+    "output": {
+      "intent": "store_policy",
+      "reply": "Yes, we offer Cash on Delivery in Jaipur. Just place your order and pay in cash when the delivery reaches you.",
+      "extracted_filters": {
+        "category": null,
+        "max_price_inr": null,
+        "order_id": null
+      },
+      "suggested_chips": [
+        "Order Now",
+        "Check COD Eligibility",
+        "Contact Support"
+      ]
+    }
+  },
+  {
+    "testCase": 8,
+    "input": "Looking for budget home decor items under ₹800",
+    "output": {
+      "intent": "product_search",
+      "reply": "Sure, here are some budget-friendly home décor items under ₹800 for you.",
+      "extracted_filters": {
+        "category": "home decor",
+        "max_price_inr": 800,
+        "order_id": null
+      },
+      "suggested_chips": [
+        "Wall art & prints",
+        "Floor lamps & light fixtures",
+        "Kitchen & dining décor"
+      ]
+    }
+  },
+  {
+    "testCase": 9,
+    "input": "Write a Python script to sort a list",
+    "output": {
+      "intent": "out_of_scope",
+      "reply": "I’m sorry, I can’t help with that. How about checking our latest deals or tracking your order?",
+      "extracted_filters": {
+        "category": null,
+        "max_price_inr": null,
+        "order_id": null
+      },
+      "suggested_chips": [
+        "Browse Electronics",
+        "Track Order",
+        "Return Policy"
+      ]
+    }
+  },
+  {
+    "testCase": 10,
+    "input": "Cancel my order #ARP-9910 please",
+    "output": {
+      "intent": "order_tracking",
+      "reply": "Sure! Your order #ARP-9910 is on the way to cancellation. One moment while we process that for you.",
+      "extracted_filters": {
+        "category": null,
+        "max_price_inr": null,
+        "order_id": "ARP-9910"
+      },
+      "suggested_chips": [
+        "What will happen to my refund?",
+        "Is there a cancellation fee?",
+        "Track my order status"
+      ]
+    }
+  }
+]
