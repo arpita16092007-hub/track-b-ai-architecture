@@ -39,3 +39,10 @@ async function getUserHistory(userId, limit = 20) {
 }
 
 module.exports = { saveChatTurn, getUserHistory };
+
+// Milestone 23: Session summary helper
+async function getUserSessionCount(userId) {
+  const items = await getUserHistory(userId, 100);
+  return items.length;
+}
+module.exports.getUserSessionCount = getUserSessionCount;
