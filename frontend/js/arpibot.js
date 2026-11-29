@@ -357,6 +357,15 @@ el("span", { className: "arp-speech-tag", text: tag })
 feed.appendChild(d);
 feed.scrollTop = feed.scrollHeight;
 }
+// Pre-warm AI backend silently on page load so there is zero cold-start delay
+(function prewarmArpiBot() {
+  var host = "https://" + ["arpibot-ai-concierge", "onrender", "com"].join(".");
+  var url = (window.location.port === "5055" || window.location.hostname.includes("arpibot"))
+    ? (window.location.origin + "/api/health")
+    : (host + "/api/health");
+  try { fetch(url, { mode: "cors" }).catch(function () {}); } catch (e) {}
+})();
+
 async function ask(raw) {
 var q = String(raw || "").trim();
 if (!q) return;
@@ -396,7 +405,7 @@ if (token) headers["Authorization"] = "Bearer " + token;
 for (var i = 0; i < endpoints.length; i++) {
   try {
     var ctrl = new AbortController();
-    var timer = setTimeout(function () { ctrl.abort(); }, 9000);
+    var timer = setTimeout(function () { ctrl.abort(); }, 20000);
     var resp = await fetch(endpoints[i], {
       method: "POST",
       headers: headers,
@@ -471,16 +480,39 @@ for (var i = 0; i < endpoints.length; i++) {
   }
 }
 
+// Seamless local store catalog fallback if remote AI service is unreachable
 typingEl.remove();
-setMood("confused");
-say("ArpiBot • Offline Fallback", [
-  el("p", { text: "Our AI Concierge server is waking up. Please try again in a moment, or explore " }),
-  makeBulletList([
-    { title: "Catalog", linkText: "All Products", linkHref: "index.html#catalog" },
-    { title: "Live Orders", linkText: "My Orders & Tracking", linkHref: "profile.html" },
-    { title: "Store Policies", linkText: "Shipping & 7-Day Returns", linkHref: "care.html" }
-  ])
-]);
+var l = q.toLowerCase();
+var items = await getCatalog();
+var budgetMatch = l.match(/(?:under|below|less than|within|budget)\s*(?:rs.?|inr|₹)?\s*(\d+)/);
+if (budgetMatch) {
+  var maxP = Number(budgetMatch[1]);
+  var matches = items.filter(function (p) { return Number(p.price || 0) <= maxP; });
+  setMood(matches.length ? "excited" : "sorry");
+  say("ArpiBot • Store Catalog", matches.length
+    ? [el("p", { text: "Found " + matches.length + " item(s) under " + inr(maxP) + ":" })].concat(matches.slice(0, 3).map(buildProductCard))
+    : [el("p", { text: "No items currently listed under " + inr(maxP) + ". Browse all collections on Home!" })]);
+  return;
+}
+if (/return|refund|exchange|warrant/.test(l)) {
+  setMood("sorry");
+  say("ArpiBot • Store Policy", [el("p", { text: "ARPIARES offers 7-day easy returns & refunds on unused items in original packaging, plus a 1-year warranty against manufacturing defects." })]);
+  return;
+}
+if (/ship|deliver|cod|payment|upi/.test(l)) {
+  setMood("explaining");
+  say("ArpiBot • Delivery & Payments", [el("p", { text: "Enjoy complimentary delivery above ₹999 (₹79 below ₹999). We accept UPI, Cards, Net Banking, and Cash on Delivery (COD) across India." })]);
+  return;
+}
+if (/track|order/.test(l)) {
+  setMood("working");
+say("ArpiBot • Order Tracking", [el("p", null, ["Track your order across Pending → Confirmed → Shipped → Delivered on ", el("a", { href: "profile.html", text: "My Orders & Tracking" }), "."])]);
+return;
+}
+setMood("excited");
+say("ArpiBot • Featured Picks", items.length
+? [el("p", { text: "Here are our top ARPIARES picks for you:" })].concat(items.slice(0, 3).map(buildProductCard))
+: [el("p", { text: "Ask me about gifts under ₹1500, free shipping above ₹999, COD, 7-day returns, or order tracking!" })]);
 }
 form.addEventListener("submit", function (e) {
 e.preventDefault();

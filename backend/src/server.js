@@ -129,6 +129,48 @@ function extractJSON(rawText) {
   return JSON.parse(cleaned);
 }
 
+
+function buildInstantRagFallback(userMessage, retrievedChunks) {
+  const lower = userMessage.toLowerCase();
+  const liveOrder = retrievedChunks.find(c => c.type === 'live_order');
+  if (liveOrder) {
+    return {
+      intent: 'order_tracking',
+      reply: liveOrder.text.replace('Verified live order records from ARPIARES database: ', 'Here is your live order update: '),
+      suggested_chips: ['What is your return policy?', 'Show top products', 'Contact support']
+    };
+  }
+  if (/track|order|status|cancel/.test(lower)) {
+    return {
+      intent: 'order_tracking',
+      reply: 'Your order moves through 4 live stages: Pending → Confirmed → Shipped → Delivered. Sign in to your ARPIARES account or share your 24-character Order ID to check live status.',
+      suggested_chips: ['What is your return policy?', 'Tell me about COD', 'Show top products']
+    };
+  }
+  const products = retrievedChunks.filter(c => c.type === 'product');
+  const policies = retrievedChunks.filter(c => c.type === 'policy');
+  if (products.length && !/return|refund|ship|cod|payment|deliver|warrant|contact|support/.test(lower)) {
+    const names = products.slice(0, 3).map(p => p.title + ' (₹' + p.metadata.price_inr + ')').join(', ');
+    return {
+      intent: 'product_search',
+      reply: 'Here are the best matching ARPIARES pieces from our catalog: ' + names + '. Every order above ₹999 qualifies for complimentary delivery!',
+      suggested_chips: ['Show home decor under ₹900', 'What is your return policy?', 'Do you offer COD?']
+    };
+  }
+  if (policies.length) {
+    return {
+      intent: 'store_policy',
+      reply: policies[0].text,
+      suggested_chips: ['Suggest birthday gifts under ₹1500', 'Track my order', 'Show top products']
+    };
+  }
+  return {
+    intent: 'greeting',
+    reply: 'Namaste! I am ArpiBot, your ARPIARES concierge. Ask me about products under your INR budget, free shipping above ₹999, COD, 7-day returns, or live order tracking.',
+    suggested_chips: ['Birthday gifts under ₹1500', '7-Day Return Policy', 'COD in Jaipur?']
+  };
+}
+
 async function generateGroundedReply(userMessage, retrievedChunks) {
   const contextBlock = retrievedChunks
     .map((c, i) => `(${i + 1}) ${c.type.toUpperCase()}: ${c.text}`)
@@ -181,10 +223,10 @@ async function generateGroundedReply(userMessage, retrievedChunks) {
         provider: 'groq:' + modelId
       };
     }
-    throw new Error((raw.error && raw.error.message) || 'Groq provider returned an error');
+    return { data: buildInstantRagFallback(userMessage, retrievedChunks), provider: 'rag-instant-engine' };
   }
 
-  throw new Error('No LLM provider configured.');
+  return { data: buildInstantRagFallback(userMessage, retrievedChunks), provider: 'rag-instant-engine' };
 }
 
 
@@ -275,7 +317,15 @@ app.post('/api/chat', optionalAuth, async (req, res) => {
     const retrievedSources = await retrieveContext(message, 3);
     const liveOrderChunk = await fetchLiveOrderContext(req.user, message);
     if (liveOrderChunk) retrievedSources.unshift(liveOrderChunk);
-    const { data, provider } = await generateGroundedReply(message, retrievedSources);
+    let data, provider;
+    try {
+      const out = await generateGroundedReply(message, retrievedSources);
+      data = out.data;
+      provider = out.provider;
+    } catch (_) {
+      data = buildInstantRagFallback(message, retrievedSources);
+      provider = 'rag-instant-engine';
+    }
 
     const responsePayload = {
       success: true,
