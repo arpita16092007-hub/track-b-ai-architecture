@@ -1,78 +1,413 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ARPIARES — ArpiBot AI Concierge</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./style.css?v=3" />
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ARPIARES — Shop. Explore. Conquer.</title>
+  <link rel="preconnect" href="https://googleapis.com">
+  <link rel="preconnect" href="https://gstatic.com" crossorigin>
+  <link href="https://googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,500;0,700;1,500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css?v=40">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://w3.org' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%2306271d'/><text x='50' y='68' font-size='56' text-anchor='middle' fill='%23e5c17b' font-family='Georgia,serif'>A</text></svg>">
+
+  <link rel="stylesheet" href="css/upgrades.css?v=231">
+  <link rel="stylesheet" href="css/arpibot.css?v=282" />
 </head>
 <body>
-  <div class="announcement">COMPLIMENTARY DELIVERY ABOVE ₹999 <span>✦</span> ARPIBOT AI RAG STORE CONCIERGE</div>
-  <header class="site-header">
-    <a class="brand" href="#">
+
+  </div>
+
+  <!-- Full-Screen Editorial Welcome Splash -->
+    <!-- ARPIARES Emerald & Gold Signature Welcome Screen -->
+  <section class="arp-welcome-splash arp-emerald-theme" id="arp-welcome-splash" aria-label="Welcome to ARPIARES">
+    <div class="arp-welcome-orbs" aria-hidden="true">
+      <span class="w-orb w-orb-1"></span>
+      <span class="w-orb w-orb-2"></span>
+      <span class="w-float-icon f1">✦</span>
+      <span class="w-float-icon f2">❖</span>
+      <span class="w-float-icon f3">✧</span>
+      <span class="w-float-icon f4">✦</span>
+    </div>
+    <div class="arp-welcome-content">
+      <div class="arp-crest-orbit-wrap">
+        <div class="arp-crest-ring"></div>
+        <div class="arp-welcome-monogram">A</div>
+      </div>
+      <p class="arp-welcome-brand">ARPIARES</p>
+      <p class="arp-welcome-sub">SHOP · EXPLORE · CONQUER</p>
+      <span class="arp-welcome-kicker">A SIGNATURE OF YOUR OWN</span>
+      <h1>Not a trend.<br><em class="gold-shimmer-text">A whole era.</em></h1>
+      <p class="arp-welcome-cheeky" id="arp-welcome-cheeky">Warning: Entering may cause spontaneous "Add to Bag" decisions.</p>
+      <button type="button" class="arp-welcome-enter-btn" id="enter-arpiares-btn">ENTER THE WORLD OF ARPIARES ↗</button>
+    </div>
+  </section>
+  
+
+  <div class="announcement">A LITTLE LUXURY, EVERY DAY <span>✦</span> DISCOVER ARPIARES</div>
+
+    <header class="site-header">
+    <a class="brand" href="index.html">
       <span class="brand-mark">A</span>
-      <div>ARPIARES<small>AI CONCIERGE · JAIPUR</small></div>
+      <span>ARPIARES <small>SHOP · EXPLORE · CONQUER</small></span>
     </a>
-    <div class="nav-actions">
-      <span id="authStatus" class="status-pill">Guest Mode</span>
-      <button type="button" id="authBtn" class="account-button">Sign In (Track A JWT)</button>
-      <a href="https://ecommerce-store-0z5g.onrender.com/" target="_blank" rel="noopener noreferrer" class="gold-button">BACK TO STORE ↗</a>
+
+    <form class="search-box" id="search-form" role="search">
+      <span>⌕</span>
+      <input id="search-input" type="search" placeholder="Search handcrafted goods, essentials, gifts…" aria-label="Search products">
+      <button type="submit">Search</button>
+    </form>
+
+    <div class="header-actions">
+      <button class="icon-button" id="replay-welcome-btn" title="Replay welcome intro" aria-label="Replay welcome intro">✦</button>
+      <button class="icon-button" id="open-cart" title="Shopping bag" aria-label="Shopping bag">
+        🛒 <span class="count" id="cart-count">0</span>
+      </button>
+      <button class="menu-drawer-btn" id="open-menu-drawer" type="button" aria-label="Open menu">
+        ☰ <span>Account &amp; Menu</span>
+      </button>
     </div>
   </header>
-  <main class="layout">
-    <section class="card chat-card">
-      <div class="chat-banner">
-        <div>
-          <h2>ArpiBot Personal Concierge</h2>
-          <small>Grounded in ARPIARES Product Catalog, INR Pricing &amp; Store Policies</small>
+
+  <!-- Slide-Out Explore & Account Drawer -->
+  <div class="drawer-backdrop" id="nav-drawer-backdrop" aria-hidden="true"></div>
+  <aside class="nav-slide-drawer" id="nav-slide-drawer" aria-hidden="true">
+    <div class="nav-drawer-top">
+      <div>
+        <p class="eyebrow" style="color:#d4af6a;margin:0;">ARPIARES</p>
+        <strong style="font:700 18px 'Playfair Display',serif;color:#fff4df;">Account &amp; Menu</strong>
+      </div>
+      <button type="button" class="chat-header-btn" id="close-menu-drawer" aria-label="Close menu">✕</button>
+    </div>
+
+    <div class="nav-drawer-body">
+      <div class="nav-drawer-section">
+        <p class="sidebar-heading">ACCOUNT &amp; ORDERS</p>
+        <button type="button" class="drawer-item-btn" id="open-auth">♙ <span id="account-label">Sign in / Sign up</span></button>
+        <a class="drawer-item-btn hidden" id="admin-nav-link" href="admin.html">⚙ <span>Admin Dashboard</span></a>
+        <a class="drawer-item-btn" href="categories.html">✦ <span>Browse All Categories</span></a>
+        <button type="button" class="drawer-item-btn" id="open-orders">📦 <span>My Orders &amp; Tracking</span></button>
+        <a class="drawer-item-btn" href="feedback.html">★ <span>Customer Feedback &amp; Reviews</span></a>
+        <button type="button" class="drawer-item-btn" id="header-support-btn">💬 <span>ARPIARES Care &amp; Reviews</span></button>
+        <a class="drawer-item-btn" id="wishlist-nav-link" href="wishlist.html">❖ <span>Saved Collection (<b id="wishlist-count">0</b>)</span></a>
+        <button type="button" class="drawer-item-btn logout-drawer-btn hidden" id="header-logout-btn">→ <span>Sign Out / Logout</span></button>
+      </div>
+
+      </div>
+    </div>
+  </aside>
+
+
+  <div class="layout top-explore-layout">
+    <nav class="sandstone-explore-bar" aria-label="Explore product categories">
+      <span class="explore-ribbon-label">✦ EXPLORE</span>
+      <div class="explore-ribbon-pills">
+        <button type="button" class="explore-pill active" data-category="">All Products</button>
+        <div id="category-list" class="explore-dynamic-list">
+          <span class="muted small">Loading categories…</span>
         </div>
-        <span class="rag-badge">RAG Active</span>
       </div>
-      <div id="errorBanner" class="error-banner">
-        <span id="errorText"></span>
-        <button type="button" id="closeErrorBtn" style="border:0;background:transparent;font-weight:700;cursor:pointer;">✕</button>
-      </div>
-      <div id="messages" class="messages">
-        <div class="msg bot">
-          Namaste! Welcome to <strong>ARPIARES</strong>. Ask me for curated gifts under your INR budget, check Cash on Delivery in Jaipur, or verify our 7-day return &amp; refund policy.
-          <div class="msg-meta">Verified ARPIARES Knowledge Base</div>
+      <a href="categories.html" class="explore-all-cats-btn">BROWSE ALL CATEGORIES ✦</a>
+    </nav>
+    <main class="store-content">
+            <section class="hero lively-hero">
+        <div class="hero-ambient-layer" aria-hidden="true">
+          <span class="ambient-orb orb-a"></span>
+          <span class="ambient-orb orb-b"></span>
+          <span class="ambient-spark s1">✦</span>
+          <span class="ambient-spark s2">✧</span>
+          <span class="ambient-spark s3">❖</span>
+        </div>
+        <div class="hero-copy">
+          <div class="hero-live-pill"><span class="live-pulse-dot"></span> BESPOKE LUXURY · EST. 2026</div>
+          <h1 class="hero-animated-title">Explore the <span class="typewriter-wrap"><em class="gold-shimmer-text" id="hero-type-word">extraordinary.</em><span class="type-cursor">|</span></span></h1>
+          <p class="hero-witty-quote" id="hero-witty-quote">Because ordinary never made anyone smile when the delivery bell rang.</p>
+          <div class="hero-cta-row">
+            <a class="gold-button" href="#catalog">SHOP COLLECTION <span>↓</span></a>
+            <a class="hero-ghost-btn" href="categories.html" style="text-decoration:none;">BROWSE ALL CATEGORIES ✦</a>
+          </div>
+          <div class="hero-perks">
+            <span>🚚 Free Delivery above ₹999</span>
+            <span>✦ 100% Artisan-Crafted</span>
+            <span>🔄 7-Day Easy Returns</span>
+          </div>
+        </div>
+
+        <div class="hero-showcase" id="hero-showcase">
+          <div class="hero-showcase-card" id="hero-spotlight-card">
+            <div class="hero-product">A</div>
+            <span class="hero-caption">LOADING FEATURED FINDS…</span>
+          </div>
+          <div class="hero-showcase-controls">
+            <button type="button" class="hero-nav-arrow" id="hero-prev" aria-label="Previous highlight">‹</button>
+            <div class="hero-dots" id="hero-dots"></div>
+            <button type="button" class="hero-nav-arrow" id="hero-next" aria-label="Next highlight">›</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="catalog-section" id="catalog">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">HANDPICKED FOR YOU</p>
+            <h2>Discover our collection</h2>
+          </div>
+          <select id="sort-select" aria-label="Sort products">
+            <option value="featured">Newest first</option>
+            <option value="price-low">Price: low to high</option>
+            <option value="price-high">Price: high to low</option>
+          </select>
+        </div>
+
+        <p class="notice" id="notice" role="status"></p>
+        <div class="product-grid" id="product-grid">
+          <div class="loading-card">Loading products from your store…</div>
+        </div>
+      </section>
+
+      <section class="feature-strip">
+        <div><span>✧</span><b>Handpicked Quality</b><small>Every item is checked for lasting craft and finish</small></div>
+        <div><span>◇</span><b>Safe Account & Orders</b><small>Your saved addresses, wishlist, and live order tracking</small></div>
+        <div><span>↗</span><b>Fast, Easy Checkout</b><small>Smooth payments with quick doorstep delivery</small></div>
+      </section>
+    </main>
+  </div>
+
+  <footer class="arp-clean-footer">
+    <div class="arp-clean-footer-inner">
+      <div class="arp-clean-footer-grid">
+        <div class="arp-clean-col">
+          <a class="brand footer-brand" href="index.html">
+            <span class="brand-mark">A</span>
+            <span>ARPIARES <small>SHOP · EXPLORE · CONQUER</small></span>
+          </a>
+          <p class="arp-clean-desc">A little luxury, every day. Thoughtfully handpicked essentials and timeless lifestyle pieces delivered across India.</p>
+        </div>
+
+        <div class="arp-clean-col">
+          <h4>EXPLORE</h4>
+          <ul>
+            <li><a href="index.html#catalog">All Products</a></li>
+            <li><a href="categories.html">Browse Categories</a></li>
+            <li><a href="wishlist.html">Saved Collection</a></li>
+            <li><a href="feedback.html">Customer Feedback</a></li>
+          </ul>
+        </div>
+
+        <div class="arp-clean-col">
+          <h4>CUSTOMER CARE</h4>
+          <ul>
+            <li><a href="#" data-footer-care="">24/7 AI Store Assistant</a></li>
+            <li><a href="care.html#shipping">Shipping &amp; Free Delivery (&gt; ₹999)</a></li>
+            <li><a href="care.html#returns">7-Day Easy Returns &amp; Refunds</a></li>
+            <li><a href="care.html#warranty">1-Year Product Warranty</a></li>
+          </ul>
+        </div>
+
+        <div class="arp-clean-col">
+          <h4>CONTACT US</h4>
+          <ul>
+            <li><a href="tel:+918438358104">+91 8438358104</a></li>
+            <li><a href="mailto:arpitagigabyte@gmail.com">arpitagigabyte@gmail.com</a></li>
+            <li class="arp-clean-muted">Mon – Sat · 10:00 AM – 7:00 PM IST</li>
+          </ul>
         </div>
       </div>
-      <div id="chips" class="chips">
-        <button type="button" class="chip" data-q="Suggest a luxury birthday gift under ₹1500">Birthday gifts under ₹1500</button>
-        <button type="button" class="chip" data-q="What is your return and refund policy?">7-Day Return Policy</button>
-        <button type="button" class="chip" data-q="Do you offer Cash on Delivery in Jaipur?">COD in Jaipur?</button>
-        <button type="button" class="chip" data-q="Show me home decor under ₹900">Home decor under ₹900</button>
+
+      <div class="arp-clean-bottom">
+        <span>© 2026 ARPIARES. All rights reserved.</span>
+        <span>UPI · Cards · Net Banking · Cash on Delivery</span>
       </div>
-      <form id="chatForm" class="input-bar">
-        <input id="chatInput" type="text" placeholder="Ask about gifts, INR budget, shipping, or returns..." maxlength="600" autocomplete="off" />
-        <button id="sendBtn" class="primary-button" type="submit">SEND</button>
-      </form>
-    </section>
-    <aside class="card side-card">
-      <div class="side-header">
-        <span id="historyHeader">Saved History (0)</span>
-        <button type="button" id="refreshHistoryBtn">Refresh</button>
-      </div>
-      <div id="historyList" class="side-body">
-        <p style="color:var(--muted);font-size:12.5px;">Click <strong>Sign In (Track A JWT)</strong> above to view your saved MongoDB chat sessions.</p>
-      </div>
-      <div class="upload-box">
-        <strong style="color:var(--green);">Document Parser (.txt / .pdf)</strong>
-        <p style="color:var(--muted);margin:4px 0 8px;">Extract clean text from any store file:</p>
-        <input type="file" id="docFile" accept=".txt,.pdf,.md" style="width:100%;font-size:11.5px;margin-bottom:8px;" />
-        <button type="button" id="parseBtn" class="primary-button" style="width:100%;">PARSE DOCUMENT</button>
-        <div id="parseResult" style="margin-top:8px;font-size:11.5px;font-weight:600;"></div>
-      </div>
-    </aside>
-  </main>
-  <footer>
-    <span style="font-family:'Playfair Display',serif;font-size:16px;color:#f2d19b;">ARPIARES</span>
-    <span>CURATED LUXURY · POWERED BY ARPIBOT RAG AI</span>
+    </div>
   </footer>
-  <script src="./app.js?v=3"></script>
+
+  <div class="overlay" id="auth-modal" aria-hidden="true">
+    <div class="modal auth-modal" role="dialog" aria-labelledby="auth-title">
+      <button class="close-button" data-close="auth-modal" aria-label="Close">×</button>
+      <div class="modal-brand">A</div>
+      <p class="eyebrow center">WELCOME TO ARPIARES</p>
+      <h2 id="auth-title">Welcome back.</h2>
+      <p class="muted center" id="auth-subtitle">Sign in to continue your journey.</p>
+      <form id="auth-form" class="stack-form">
+        <label id="name-field" class="hidden">Full name
+          <input name="name" id="auth-name" autocomplete="name" placeholder="Aarav Sharma">
+        </label>
+        <label>Email address
+          <input name="email" id="auth-email" type="email" autocomplete="email" required placeholder="you@example.com">
+        </label>
+        <label>Password
+          <input name="password" id="auth-password" type="password" autocomplete="current-password" required placeholder="Minimum 6 characters">
+        </label>
+        <button class="primary-button" type="submit" id="auth-submit">LOGIN →</button>
+        <p class="form-message" id="auth-message"></p>
+      </form>
+      <p class="center small" id="auth-switch-line">Don't have an account? <button class="text-button" id="switch-auth">Create account</button></p>
+    </div>
+  </div>
+
+  <div class="overlay" id="cart-modal" aria-hidden="true">
+    <div class="modal cart-modal" role="dialog" aria-labelledby="cart-title">
+      <button class="close-button" data-close="cart-modal" aria-label="Close">×</button>
+      <p class="eyebrow">YOUR SELECTION</p>
+      <h2 id="cart-title">Your shopping bag</h2>
+      <div id="cart-items" class="cart-items"></div>
+      <div class="cart-total">
+        <span>Subtotal</span>
+        <strong id="cart-subtotal">₹0</strong>
+      </div>
+      <form id="checkout-form" class="stack-form">
+        <p class="eyebrow" style="margin-top:6px;">DELIVERY DETAILS</p>
+        <div class="checkout-grid">
+          <label>Full Name
+            <input type="text" id="ship-name" required placeholder="Aarav Sharma">
+          </label>
+          <label>Phone Number
+            <input type="tel" id="ship-phone" required placeholder="10-digit mobile number">
+          </label>
+        </div>
+        <label>House / Flat No., Building &amp; Street
+          <input type="text" id="ship-address" required placeholder="Flat 402, Rose Residency, MG Road">
+        </label>
+        <div class="checkout-grid-3">
+          <label>City
+            <input type="text" id="ship-city" required placeholder="Jaipur">
+          </label>
+          <label>State
+            <input type="text" id="ship-state" required placeholder="Rajasthan">
+          </label>
+          <label>PIN Code
+            <input type="text" id="ship-pincode" pattern="[0-9]{6}" maxlength="6" required placeholder="302001">
+          </label>
+        </div>
+        <p class="eyebrow" style="margin-top:8px;">PAYMENT MODE</p>
+        <div class="payment-options">
+          <label class="pay-option"><input type="radio" name="paymentMethod" value="UPI" checked><span>📱 UPI (GPay / PhonePe / Paytm)</span></label>
+          <label class="pay-option"><input type="radio" name="paymentMethod" value="Card"><span>💳 Credit / Debit Card</span></label>
+          <label class="pay-option"><input type="radio" name="paymentMethod" value="NetBanking"><span>🏦 Net Banking</span></label>
+          <label class="pay-option"><input type="radio" name="paymentMethod" value="COD"><span>💵 Cash on Delivery (COD)</span></label>
+        </div>
+        <label>Order Note / Shopping Experience Feedback (Optional)
+          <textarea id="checkout-feedback" rows="2" placeholder="Delivery instructions or feedback about our store…"></textarea>
+        </label>
+        <button class="primary-button" type="submit">PLACE ORDER →</button>
+        <p class="form-message" id="cart-message"></p>
+      </form>
+    </div>
+  </div>
+
+  <div class="overlay" id="product-modal" aria-hidden="true">
+    <div class="modal product-modal" role="dialog" aria-labelledby="product-modal-title">
+      <button class="close-button" data-close="product-modal" aria-label="Close">×</button>
+      <div id="product-detail"></div>
+    </div>
+  </div>
+
+  <div class="overlay" id="orders-modal" aria-hidden="true">
+    <div class="modal cart-modal" role="dialog" aria-labelledby="orders-title">
+      <button class="close-button" data-close="orders-modal" aria-label="Close">×</button>
+      <p class="eyebrow">YOUR HISTORY</p>
+      <h2 id="orders-title">My orders</h2>
+      <div id="orders-list" class="cart-items"></div>
+    </div>
+  </div>
+
+  
+       
+    </form>
+  </aside>
+
+    <div class="overlay" id="profile-modal" aria-hidden="true">
+    <div class="modal cart-modal" role="dialog" aria-labelledby="profile-title">
+      <button class="close-button" data-close="profile-modal" aria-label="Close">×</button>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding-right:28px;">
+        <div><p class="eyebrow">CUSTOMER ACCOUNT</p><h2 id="profile-title">My Profile</h2></div>
+        <button type="button" class="logout-pill" id="profile-logout-btn">Sign Out →</button>
+      </div>
+      <div id="profile-content" style="margin-top:14px;"></div>
+    </div>
+  </div>
+  <script src="js/api.js?v=40" defer></script>
+  <script src="js/store.js?v=40" defer></script>
+  <script src="js/chat.js?v=40" defer></script>
+  <script src="js/icons.js?v=40" defer></script>
+
+
+
+
+<script>
+(function initArpiaresHeroAndFeedback() {
+  // 1. Animate all 10 lines directly inside the main Hero Headline (H1)
+  const heroH1 = document.querySelector("main.store-content .hero h1, .hero h1");
+  const heroSub = document.querySelector("main.store-content .hero p, .hero-sub, #hero-witty-quote");
+  if (heroSub) {
+    heroSub.remove();
+  }
+
+  if (heroH1) {
+    const lines = [
+      "Handpicked pieces with main-character energy—no loud logos required.",
+      "Warning: May cause sudden compliments from people who pretend not to notice.",
+      "Objects built to outlive trends, impulse phases, and boring shelves.",
+      "Luxury without the lecture—just pieces that quietly steal the room.",
+      "For people who say ‘I’m just browsing’ and leave with a signature piece.",
+      "Crafted for the version of you that has their life completely together.",
+      "Details so sharp, your everyday routine starts feeling like a cinema scene.",
+      "Zero filler, zero noise—only objects worth keeping for a decade.",
+      "Your future self called—they already approved what’s in your cart.",
+      "Where timeless craft meets a little bit of effortless rebellion."
+    ];
+
+    heroH1.textContent = "";
+    heroH1.style.minHeight = "2.5em";
+    heroH1.setAttribute("aria-live", "polite");
+
+    const textSpan = document.createElement("span");
+    textSpan.id = "heroMainTypeText";
+    const cursorSpan = document.createElement("span");
+    cursorSpan.className = "hero-type-cursor";
+    cursorSpan.textContent = "|";
+    cursorSpan.style.color = "#edd19a";
+    cursorSpan.style.marginLeft = "4px";
+
+    heroH1.appendChild(textSpan);
+    heroH1.appendChild(cursorSpan);
+
+    let lineIdx = 0;
+    let charIdx = 0;
+    let deleting = false;
+
+    function tickMainHeadline() {
+      const current = lines[lineIdx];
+      if (!deleting) {
+        charIdx++;
+        textSpan.textContent = current.slice(0, charIdx);
+        if (charIdx >= current.length) {
+          deleting = true;
+          setTimeout(tickMainHeadline, 2300);
+          return;
+        }
+        setTimeout(tickMainHeadline, 34);
+      } else {
+        charIdx -= 2;
+        textSpan.textContent = current.slice(0, Math.max(0, charIdx));
+        if (charIdx <= 0) {
+          deleting = false;
+          lineIdx = (lineIdx + 1) % lines.length;
+          setTimeout(tickMainHeadline, 280);
+          return;
+        }
+        setTimeout(tickMainHeadline, 16);
+      }
+    }
+    tickMainHeadline();
+  }
+
+  // 2. Enhance Feedback / Reviews Section Cards with Luxury Editorial Layout
+  const reviewContainers = document.querySelectorAll(
+    "#reviewsList, .reviews-grid, .feedback-grid, [id*='review'] .grid, [id*='feedback'] .grid"
+  );
+  reviewContainers.forEach((grid) => grid.classList.add("arpiares-feedback-grid"));
+})();
+</script>
+  <script src="js/arpibot.js?v=282"></script>
 </body>
 </html>

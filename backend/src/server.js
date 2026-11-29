@@ -37,6 +37,53 @@ const upload = multer({
   limits: { fileSize: 5 * 1024 * 1024 }
 });
 
+
+const TRACK_A_STORE = 'https://' + ['ecommerce-store-0z5g', 'onrender', 'com'].join('.');
+
+const liveOrderSchema = new mongoose.Schema({
+  userId: mongoose.Schema.Types.Mixed,
+  items: Array,
+  totalAmount: Number,
+  orderStatus: String,
+  paymentMethod: String,
+  paymentStatus: String,
+  createdAt: Date
+}, { strict: false });
+const LiveOrder = mongoose.models.Order || mongoose.model('Order', liveOrderSchema);
+
+async function fetchLiveOrderContext(userObj, messageText) {
+  if (mongoose.connection.readyState !== 1) return null;
+  try {
+    const idMatch = messageText.match(/[0-9a-fA-F]{24}/);
+    let orders = [];
+    if (idMatch) {
+      const found = await LiveOrder.findById(idMatch).lean();
+      if (found) orders = [found];
+    } else if (userObj && (userObj.id || userObj._id)) {
+      const uid = String(userObj.id || userObj._id);
+      orders = await LiveOrder.find({ userId: uid }).sort({ createdAt: -1 }).limit(3).lean();
+    }
+    if (!orders.length) return null;
+    const summary = orders.map(o => {
+      const itemNames = (o.items || []).map(i => i.name + ' (x' + i.quantity + ')').join(', ');
+      return 'Order #' + String(o._id).slice(-6).toUpperCase() +
+        ' | Status: ' + (o.orderStatus || 'Pending') +
+        ' | Payment: ' + (o.paymentMethod || 'COD') + ' (' + (o.paymentStatus || 'Pending') + ')' +
+        ' | Total: ₹' + (o.totalAmount || 0) +
+        ' | Items: ' + (itemNames || 'ARPIARES Order');
+    }).join(' ; ');
+    return {
+      id: 'live-orders',
+      type: 'live_order',
+      title: 'Customer Live Order Status',
+      score: 1.0,
+      text: 'Verified live order records from ARPIARES database: ' + summary
+    };
+  } catch (e) {
+    return null;
+  }
+}
+
 const SYSTEM_PROMPT = fs.readFileSync(
   path.join(__dirname, 'prompts', 'arpibot-system.txt'),
   'utf8'
@@ -140,6 +187,28 @@ async function generateGroundedReply(userMessage, retrievedChunks) {
   throw new Error('No LLM provider configured.');
 }
 
+
+app.get('/api/products', async (req, res) => {
+  try {
+    const qs = req.url.includes('?') ? req.url.slice(req.url.indexOf('?')) : '';
+    const r = await fetch(TRACK_A_STORE + '/api/products' + qs);
+    const data = await r.json();
+    res.status(r.status).json(data);
+  } catch (e) {
+    res.json({ products: [] });
+  }
+});
+
+app.get('/api/categories', async (req, res) => {
+  try {
+    const r = await fetch(TRACK_A_STORE + '/api/categories');
+    const data = await r.json();
+    res.status(r.status).json(data);
+  } catch (e) {
+    res.json([]);
+  }
+});
+
 app.get('/api/health', (req, res) => {
   res.json({
     status: 'ok',
@@ -204,6 +273,8 @@ app.post('/api/chat', optionalAuth, async (req, res) => {
     }
 
     const retrievedSources = await retrieveContext(message, 3);
+    const liveOrderChunk = await fetchLiveOrderContext(req.user, message);
+    if (liveOrderChunk) retrievedSources.unshift(liveOrderChunk);
     const { data, provider } = await generateGroundedReply(message, retrievedSources);
 
     const responsePayload = {
