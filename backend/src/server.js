@@ -406,7 +406,7 @@ app.get('/api/chat-feedback', async (req, res) => {
 app.get('/api/health', (req, res) => {
   res.json({
     status: 'ok',
-    milestonesCompleted: 27,
+    milestonesCompleted: 29,
     mongoConnected: mongoose.connection.readyState === 1
   });
 });
