@@ -277,7 +277,7 @@ async function generateGroundedReply(userMessage, retrievedChunks, historyTurns 
         },
         body: JSON.stringify({
           model: modelId,
-          max_tokens: 320, // Milestone 27: Token cap
+          max_tokens: 550, // Milestone 27: Token cap
           response_format: { type: 'json_object' },
           messages: [
             { role: 'system', content: SYSTEM_PROMPT },
