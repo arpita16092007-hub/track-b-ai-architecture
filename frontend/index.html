@@ -7,147 +7,7 @@
   <link rel="preconnect" href="https://googleapis.com">
   <link rel="preconnect" href="https://gstatic.com" crossorigin>
   <link href="https://googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet">
-  <style>
-    :root {
-      --green: #06271d;
-      --green2: #0d3a2c;
-      --gold: #d9ad69;
-      --cream: #f7ead6;
-      --paper: #fff8ed;
-      --bg: #f3eadc;
-      --ink: #18251f;
-      --muted: #7d8178;
-      --line: #e7d8c2;
-      --shadow: 0 16px 40px #061b1420;
-      --danger: #991b1b;
-    }
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: "DM Sans", sans-serif; }
-    body { background: var(--bg); color: var(--ink); min-height: 100vh; display: flex; flex-direction: column; }
-
-    .announcement {
-      height: 29px; background: var(--green); color: #e8c68e; text-align: center;
-      font-size: 10px; letter-spacing: 2px; padding: 7px; text-transform: uppercase;
-    }
-    .announcement span { padding: 0 12px; color: #fff; }
-
-    .site-header {
-      min-height: 78px; background: #08291f; color: #fff4df;
-      display: flex; align-items: center; justify-content: space-between;
-      padding: 12px 5%; gap: 18px; border-bottom: 1px solid #c89d5c55; flex-wrap: wrap;
-    }
-    .brand {
-      display: flex; align-items: center; gap: 12px; color: #f2d19b;
-      text-decoration: none; font-family: "Playfair Display", serif; font-size: 22px; letter-spacing: 1px;
-    }
-    .brand-mark {
-      font-family: "Playfair Display", serif; font-size: 34px; font-style: italic; line-height: 1;
-      color: var(--gold); border: 1px solid #d9ad69; border-radius: 50%;
-      width: 44px; height: 44px; display: grid; place-items: center;
-    }
-    .brand small { display: block; font: 8px "DM Sans", sans-serif; letter-spacing: 2px; margin-top: 2px; color: #dfc69f; }
-
-    .nav-actions { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
-    .account-button {
-      background: transparent; color: #fff2d9; font: 600 12px "DM Sans", sans-serif;
-      border: 1px solid #b99461; border-radius: 22px; padding: 9px 16px; cursor: pointer; transition: 0.2s;
-    }
-    .account-button:hover { background: #315341; color: #fff; }
-    .gold-button {
-      display: inline-flex; gap: 8px; align-items: center;
-      background: linear-gradient(110deg, #d7a85e, #f2d39c); color: #17251d;
-      text-decoration: none; border: 0; border-radius: 24px; padding: 10px 18px;
-      font-size: 11px; font-weight: 700; letter-spacing: 0.8px; cursor: pointer;
-    }
-
-    .layout {
-      flex: 1; max-width: 1240px; width: 100%; margin: 26px auto; padding: 0 20px;
-      display: grid; grid-template-columns: 1fr 340px; gap: 22px;
-    }
-    @media (max-width: 880px) { .layout { grid-template-columns: 1fr; } }
-
-    .chat-card, .side-card {
-      background: var(--paper); border: 1px solid #d6b77e; border-radius: 18px;
-      display: flex; flex-direction: column; overflow: hidden; box-shadow: var(--shadow);
-    }
-    .chat-card { height: 74vh; min-height: 540px; }
-
-    .chat-banner {
-      background: radial-gradient(circle at 80% 35%, #315b45 0, #123b2d 32%, #06271d 70%);
-      color: #fff1d9; padding: 16px 22px; border-bottom: 1px solid #c49b60;
-      display: flex; justify-content: space-between; align-items: center;
-    }
-    .chat-banner h2 { font: 20px "Playfair Display", serif; color: #f2d19b; }
-    .chat-banner small { font-size: 11px; color: #e1d5bf; }
-
-    .messages { flex: 1; padding: 22px; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; background: #fffaf2; }
-    .msg { max-width: 82%; padding: 14px 18px; border-radius: 16px; line-height: 1.55; font-size: 14px; }
-    .msg.user { align-self: flex-end; background: var(--green); color: #fff4df; border-bottom-right-radius: 4px; }
-    .msg.bot {
-      align-self: flex-start;
-      background: linear-gradient(160deg, #fffdf9 0%, #f5e9d0 100%);
-      color: #142820; border: 1px solid #e7d8c2; border-bottom-left-radius: 4px;
-    }
-    .msg-meta { font-size: 11px; color: var(--muted); margin-top: 8px; display: flex; gap: 8px; flex-wrap: wrap; }
-
-    .product-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(205px, 1fr)); gap: 10px; margin-top: 12px; }
-    .product-pill {
-      background: var(--paper); border: 1px solid #ead9bf; border-left: 3px solid var(--gold);
-      border-radius: 12px; padding: 11px; font-size: 12.5px;
-    }
-    .product-pill strong { display: block; font-family: "Playfair Display", serif; font-size: 14px; margin-bottom: 4px; color: var(--green); }
-    .price-tag { color: var(--green2); font-weight: 700; }
-
-    .chips { display: flex; gap: 8px; flex-wrap: wrap; padding: 11px 20px; border-top: 1px solid var(--line); background: var(--cream); }
-    .chip {
-      font-size: 12px; padding: 6px 14px; border-radius: 20px; background: var(--paper);
-      border: 1px solid #d6b77e; color: var(--green); font-weight: 600; cursor: pointer; transition: 0.2s;
-    }
-    .chip:hover { background: var(--green); color: #fff3dc; }
-
-    .input-bar { display: flex; gap: 10px; padding: 14px 18px; border-top: 1px solid var(--line); background: var(--paper); }
-    .input-bar input {
-      flex: 1; padding: 12px 16px; border: 1px solid var(--line); border-radius: 24px;
-      font-size: 13.5px; outline: none; background: #fffaf2; color: var(--ink);
-    }
-    .input-bar input:focus { border-color: var(--gold); background: #fff; }
-    .primary-button {
-      border: 0; border-radius: 24px; background: var(--green); color: #fff3dc;
-      padding: 11px 22px; font-weight: 600; font-size: 12px; letter-spacing: 0.5px; cursor: pointer;
-    }
-    .primary-button:hover { background: #164a36; }
-    .primary-button:disabled { opacity: 0.5; cursor: not-allowed; }
-
-    .error-banner {
-      display: none; background: #fef2f2; color: var(--danger); border-bottom: 1px solid #fecaca;
-      padding: 10px 18px; font-size: 12.5px; justify-content: space-between; align-items: center;
-    }
-    .typing { display: inline-flex; gap: 5px; align-items: center; padding: 4px 0; }
-    .dot { width: 7px; height: 7px; background: var(--green); border-radius: 50%; animation: bounce 1.2s infinite; }
-    .dot:nth-child(2) { animation-delay: 0.2s; }
-    .dot:nth-child(3) { animation-delay: 0.4s; }
-    @keyframes bounce { 0%, 80%, 100% { transform: scale(0.7); opacity: 0.4; } 40% { transform: scale(1.15); opacity: 1; } }
-
-    .side-header {
-      padding: 15px 18px; border-bottom: 1px solid #c89d5c55; font-family: "Playfair Display", serif;
-      font-size: 16px; color: #f2d19b; background: var(--green);
-      display: flex; justify-content: space-between; align-items: center;
-    }
-    .side-header button {
-      background: transparent; border: 1px solid #b99461; color: #fff2d9;
-      border-radius: 16px; padding: 4px 12px; font-size: 11px; cursor: pointer;
-    }
-    .side-body { padding: 14px 16px; overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: 10px; background: #fffaf2; }
-    .history-item { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; font-size: 12.5px; cursor: pointer; background: var(--paper); transition: 0.2s; }
-    .history-item:hover { border-color: var(--gold); transform: translateY(-1px); }
-    .history-q { font-weight: 700; margin-bottom: 4px; color: var(--green); }
-    .history-a { color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-    .upload-box { border-top: 1px solid var(--line); padding: 14px 16px; background: var(--cream); font-size: 12px; }
-
-    footer {
-      background: #06271d; color: #c9b38f; display: flex; justify-content: space-between;
-      align-items: center; padding: 18px 5%; font-size: 10px; letter-spacing: 1.5px;
-    }
-  </style>
+  <link rel="stylesheet" href="./style.css" />
 </head>
 <body>
   <div class="announcement">COMPLIMENTARY DELIVERY ABOVE ₹999 <span>✦</span> ARPIBOT AI RAG STORE CONCIERGE</div>
@@ -158,20 +18,20 @@
       <div>ARPIARES<small>AI CONCIERGE · JAIPUR</small></div>
     </a>
     <div class="nav-actions">
-      <span id="authStatus" style="font-size:12px;color:#dfc69f;">Guest Mode</span>
+      <span id="authStatus" class="status-pill">Guest Mode</span>
       <button type="button" id="authBtn" class="account-button">Sign In (Track A JWT)</button>
-      <a id="storeLink" href="#" target="_blank" rel="noopener noreferrer" class="gold-button">BACK TO STORE ↗</a>
+      <a href="https://ecommerce-store-0z5g.onrender.com/" target="_blank" rel="noopener noreferrer" class="gold-button">BACK TO STORE ↗</a>
     </div>
   </header>
 
-  <div class="layout">
-    <section class="chat-card">
+  <main class="layout">
+    <section class="card chat-card">
       <div class="chat-banner">
         <div>
           <h2>ArpiBot Personal Concierge</h2>
           <small>Grounded in ARPIARES Product Catalog, INR Pricing &amp; Store Policies</small>
         </div>
-        <span style="font-size:11px;color:#e8c68e;border:1px solid #d9ad6966;padding:4px 10px;border-radius:14px;">RAG Active</span>
+        <span class="rag-badge">RAG Active</span>
       </div>
 
       <div id="errorBanner" class="error-banner">
@@ -182,155 +42,184 @@
       <div id="messages" class="messages">
         <div class="msg bot">
           Namaste! Welcome to <strong>ARPIARES</strong>. Ask me for curated gifts under your INR budget, check Cash on Delivery in Jaipur, or verify our 7-day return &amp; refund policy.
-          <div class="msg-meta"><span>Verified ARPIARES Knowledge Base</span></div>
+          <div class="msg-meta">Verified ARPIARES Knowledge Base</div>
         </div>
       </div>
 
       <div id="chips" class="chips">
         <button type="button" class="chip" data-q="Suggest a luxury birthday gift under ₹1500">Birthday gifts under ₹1500</button>
-7-Day Return Policy
-COD in Jaipur?
-Home decor under ₹900
-SEND
-Saved History (0)
-Refresh
+        <button type="button" class="chip" data-q="What is your return and refund policy?">7-Day Return Policy</button>
+        <button type="button" class="chip" data-q="Do you offer Cash on Delivery in Jaipur?">COD in Jaipur?</button>
+        <button type="button" class="chip" data-q="Show me home decor under ₹900">Home decor under ₹900</button>
+      </div>
 
-Click Sign In (Track A JWT) above to view your saved MongoDB chat sessions.
-Document Parser (.txt / .pdf)
-Extract clean text from any store file:
-PARSE DOCUMENT
+      <form id="chatForm" class="input-bar">
+        <input id="chatInput" type="text" placeholder="Ask about gifts, INR budget, shipping, or returns..." maxlength="600" autocomplete="off" />
+        <button id="sendBtn" class="primary-button" type="submit">SEND</button>
+      </form>
+    </section>
 
+    <aside class="card side-card">
+      <div class="side-header">
+        <span id="historyHeader">Saved History (0)</span>
+        <button type="button" id="refreshHistoryBtn">Refresh</button>
+      </div>
+      <div id="historyList" class="side-body">
+        <p style="color:var(--muted);font-size:12.5px;">Click <strong>Sign In (Track A JWT)</strong> above to view your saved MongoDB chat sessions.</p>
+      </div>
+      <div class="upload-box">
+        <strong style="color:var(--green);">Document Parser (.txt / .pdf)</strong>
+        <p style="color:var(--muted);margin:4px 0 8px;">Extract clean text from any store file:</p>
+        <input type="file" id="docFile" accept=".txt,.pdf,.md" style="width:100%;font-size:11.5px;margin-bottom:8px;" />
+        <button type="button" id="parseBtn" class="primary-button" style="width:100%;">PARSE DOCUMENT</button>
+        <div id="parseResult" style="margin-top:8px;font-size:11.5px;font-weight:600;"></div>
+      </div>
+    </aside>
+  </main>
 
+  <footer>
+    <span style="font-family:'Playfair Display',serif;font-size:16px;color:#f2d19b;">ARPIARES</span>
+    <span>CURATED LUXURY · POWERED BY ARPIBOT RAG AI</span>
+  </footer>
 
-ARPIARES
-CURATED LUXURY · POWERED BY ARPIBOT RAG AI
-const API_BASE = window.location.origin.startsWith('http') ? window.location.origin : 'http://localhost:5055';
-const STORE_URL = 'https://' + ['ecommerce-store-0z5g', 'onrender', 'com'].join('.') + '/';
-document.getElementById('storeLink').href = STORE_URL;
-let jwtToken = localStorage.getItem('arpibot_jwt') || '';
-let currentUser = JSON.parse(localStorage.getItem('arpibot_user') || 'null');
-function showError(msg) {
-document.getElementById('errorText').textContent = msg;
-document.getElementById('errorBanner').style.display = 'flex';
-}
-function hideError() {
-document.getElementById('errorBanner').style.display = 'none';
-}
-function updateAuthUI() {
-const statusEl = document.getElementById('authStatus');
-const btnEl = document.getElementById('authBtn');
-if (jwtToken && currentUser) {
-statusEl.textContent = 'Signed in: ' + currentUser.name;
-statusEl.style.color = '#86efac';
-btnEl.textContent = 'Sign Out';
-loadHistory();
-} else {
-statusEl.textContent = 'Guest Mode';
-statusEl.style.color = '#dfc69f';
-btnEl.textContent = 'Sign In (Track A JWT)';
-document.getElementById('historyHeader').textContent = 'Saved History (0)';
-document.getElementById('historyList').innerHTML =
-'Click Sign In (Track A JWT) above to view your saved MongoDB chat sessions.';
-}
-}
-async function toggleDemoLogin() {
-hideError();
-if (jwtToken) {
-jwtToken = '';
-currentUser = null;
-localStorage.removeItem('arpibot_jwt');
-localStorage.removeItem('arpibot_user');
-updateAuthUI();
-return;
-}
-try {
-const res = await fetch(API_BASE + '/api/auth/demo-token', {
-method: 'POST',
-headers: { 'Content-Type': 'application/json' },
-body: JSON.stringify({ email: 'arpita@arpiares.in', name: 'Arpita' })
-});
-const data = await res.json();
-if (data.success) {
-jwtToken = data.token;
-currentUser = data.user;
-localStorage.setItem('arpibot_jwt', jwtToken);
-localStorage.setItem('arpibot_user', JSON.stringify(currentUser));
-updateAuthUI();
-} else {
-showError(data.error || 'Login failed.');
-}
-} catch (err) {
-showError('Cannot connect to server at ' + API_BASE);
-}
-}
-function appendUserMessage(text) {
-const box = document.getElementById('messages');
-const div = document.createElement('div');
-div.className = 'msg user';
-div.textContent = text;
-box.appendChild(div);
-box.scrollTop = box.scrollHeight;
-}
-function appendLoadingBubble() {
-const box = document.getElementById('messages');
-const div = document.createElement('div');
-div.className = 'msg bot';
-div.id = 'loadingBubble';
-div.innerHTML = '';
-box.appendChild(div);
-box.scrollTop = box.scrollHeight;
-}
-async function streamBotResponse(payload) {
-const loader = document.getElementById('loadingBubble');
-if (loader) loader.remove();
-const box = document.getElementById('messages');
-const div = document.createElement('div');
-div.className = 'msg bot';
-const textSpan = document.createElement('div');
-div.appendChild(textSpan);
-box.appendChild(div);
-const fullReply = (payload.result && payload.result.reply) ? payload.result.reply : 'Here is what I found.';
-for (let i = 0; i <= fullReply.length; i += 4) {
-textSpan.textContent = fullReply.slice(0, i);
-box.scrollTop = box.scrollHeight;
-await new Promise(r => setTimeout(r, 12));
-}
-textSpan.textContent = fullReply;
-const sources = Array.isArray(payload.retrievedSources) ? payload.retrievedSources : [];
-const products = sources.filter(s => s.type === 'product' && s.score > 0.35);
-if (products.length > 0 && payload.result && payload.result.intent === 'product_search') {
-const grid = document.createElement('div');
-grid.className = 'product-grid';
-products.forEach(p => {
-const card = document.createElement('div');
-card.className = 'product-pill';
-card.innerHTML = '' + p.title + '₹' + p.metadata.price_inr + ' · ' + p.metadata.stock + ' in stock';
-grid.appendChild(card);
-});
-div.appendChild(grid);
-}
-const meta = document.createElement('div');
-meta.className = 'msg-meta';
-const cacheLabel = payload.cached ? ' · Cached (<5ms)' : '';
-meta.innerHTML = 'Intent: ' + (payload.result ? payload.result.intent : 'ok') + ' · ' + (payload.provider || 'AI') + cacheLabel + '';
-div.appendChild(meta);
-if (payload.result && Array.isArray(payload.result.suggested_chips) && payload.result.suggested_chips.length) {
-const chipsBox = document.getElementById('chips');
-chipsBox.innerHTML = '';
-payload.result.suggested_chips.forEach(c => {
-const btn = document.createElement('button');
-btn.type = 'button';
-btn.className = 'chip';
-btn.textContent = c;
-btn.addEventListener('click', () => sendMessage(c));
-chipsBox.appendChild(btn);
-});
-}
-box.scrollTop = box.scrollHeight;
-}
-async function sendMessage(text) {
-hideError();
-const input = document.getElementById('chatInput');
+  <script>
+    const API_BASE = window.location.origin.startsWith('http') ? window.location.origin : 'http://localhost:5055';
+    let jwtToken = localStorage.getItem('arpibot_jwt') || '';
+    let currentUser = JSON.parse(localStorage.getItem('arpibot_user') || 'null');
+
+    function showError(msg) {
+      document.getElementById('errorText').textContent = msg;
+      document.getElementById('errorBanner').style.display = 'flex';
+    }
+    function hideError() {
+      document.getElementById('errorBanner').style.display = 'none';
+    }
+
+    function updateAuthUI() {
+      const statusEl = document.getElementById('authStatus');
+      const btnEl = document.getElementById('authBtn');
+      if (jwtToken && currentUser) {
+        statusEl.textContent = 'Signed in: ' + currentUser.name;
+        statusEl.style.color = '#86efac';
+        btnEl.textContent = 'Sign Out';
+        loadHistory();
+      } else {
+        statusEl.textContent = 'Guest Mode';
+        statusEl.style.color = '#dfc69f';
+        btnEl.textContent = 'Sign In (Track A JWT)';
+        document.getElementById('historyHeader').textContent = 'Saved History (0)';
+        document.getElementById('historyList').innerHTML =
+          '<p style="color:var(--muted);font-size:12.5px;">Click <strong>Sign In (Track A JWT)</strong> above to view your saved MongoDB chat sessions.</p>';
+      }
+    }
+
+    async function toggleDemoLogin() {
+      hideError();
+      if (jwtToken) {
+        jwtToken = '';
+        currentUser = null;
+        localStorage.removeItem('arpibot_jwt');
+        localStorage.removeItem('arpibot_user');
+        updateAuthUI();
+        return;
+      }
+      try {
+        const res = await fetch(API_BASE + '/api/auth/demo-token', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: 'arpita@arpiares.in', name: 'Arpita' })
+        });
+        const data = await res.json();
+        if (data.success) {
+          jwtToken = data.token;
+          currentUser = data.user;
+          localStorage.setItem('arpibot_jwt', jwtToken);
+          localStorage.setItem('arpibot_user', JSON.stringify(currentUser));
+          updateAuthUI();
+        } else {
+          showError(data.error || 'Login failed.');
+        }
+      } catch (err) {
+        showError('Cannot connect to server at ' + API_BASE);
+      }
+    }
+
+    function appendUserMessage(text) {
+      const box = document.getElementById('messages');
+      const div = document.createElement('div');
+      div.className = 'msg user';
+      div.textContent = text;
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function appendLoadingBubble() {
+      const box = document.getElementById('messages');
+      const div = document.createElement('div');
+      div.className = 'msg bot';
+      div.id = 'loadingBubble';
+      div.innerHTML = '<div class="typing"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>';
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    async function streamBotResponse(payload) {
+      const loader = document.getElementById('loadingBubble');
+      if (loader) loader.remove();
+
+      const box = document.getElementById('messages');
+      const div = document.createElement('div');
+      div.className = 'msg bot';
+      const textSpan = document.createElement('div');
+      div.appendChild(textSpan);
+      box.appendChild(div);
+
+      const fullReply = (payload.result && payload.result.reply) ? payload.result.reply : 'Here is what I found.';
+      for (let i = 0; i <= fullReply.length; i += 4) {
+        textSpan.textContent = fullReply.slice(0, i);
+        box.scrollTop = box.scrollHeight;
+        await new Promise(r => setTimeout(r, 12));
+      }
+      textSpan.textContent = fullReply;
+
+      const sources = Array.isArray(payload.retrievedSources) ? payload.retrievedSources : [];
+      const products = sources.filter(s => s.type === 'product' && s.score > 0.35);
+      if (products.length > 0 && payload.result && payload.result.intent === 'product_search') {
+        const grid = document.createElement('div');
+        grid.className = 'product-grid';
+        products.forEach(p => {
+          const card = document.createElement('div');
+          card.className = 'product-pill';
+          card.innerHTML = '<strong>' + p.title + '</strong><span class="price-tag">₹' + p.metadata.price_inr + '</span> · ' + p.metadata.stock + ' in stock';
+          grid.appendChild(card);
+        });
+        div.appendChild(grid);
+      }
+
+      const meta = document.createElement('div');
+      meta.className = 'msg-meta';
+      const cacheLabel = payload.cached ? ' · Cached (<5ms)' : '';
+      meta.innerHTML = 'Intent: <strong>' + (payload.result ? payload.result.intent : 'ok') + '</strong> · ' + (payload.provider || 'AI') + cacheLabel;
+      div.appendChild(meta);
+
+      if (payload.result && Array.isArray(payload.result.suggested_chips) && payload.result.suggested_chips.length) {
+        const chipsBox = document.getElementById('chips');
+        chipsBox.innerHTML = '';
+        payload.result.suggested_chips.forEach(c => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'chip';
+          btn.textContent = c;
+          btn.addEventListener('click', () => sendMessage(c));
+          chipsBox.appendChild(btn);
+        });
+      }
+      box.scrollTop = box.scrollHeight;
+    }
+
+    async function sendMessage(text) {
+      hideError();
+      const input = document.getElementById('chatInput');
 const sendBtn = document.getElementById('sendBtn');
 const message = (text || input.value).trim();
 if (!message) return;
