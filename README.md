@@ -3,6 +3,7 @@
 **ArpiBot AI** is a full-stack Retrieval-Augmented Generation (RAG) shopping and customer support assistant built for **ARPIARES** (an Indian online store priced in INR ₹). It grounds LLM responses in real store product catalogs and policies, enforces structured JSON outputs, blocks prompt injections, caches repeated queries, and persists user chat sessions via JWT + MongoDB.
 
 - **Architecture & System Design:** [`ARCHITECTURE.md`](./ARCHITECTURE.md)
+- **Live AI Concierge (Render 24/7):** [https://track-b-ai-architecture.onrender.com](https://track-b-ai-architecture.onrender.com)
 - **Track A Storefront:** [ARPIARES E-Commerce Store](https://onrender.com)
 
 ---

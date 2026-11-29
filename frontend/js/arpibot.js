@@ -359,7 +359,7 @@ feed.scrollTop = feed.scrollHeight;
 }
 // Pre-warm AI backend silently on page load so there is zero cold-start delay
 (function prewarmArpiBot() {
-  var host = "https://" + ["arpibot-ai-concierge", "onrender", "com"].join(".");
+  var host = "https://" + ["track-b-ai-architecture", "onrender", "com"].join(".");
   var url = (window.location.port === "5055" || window.location.hostname.includes("arpibot"))
     ? (window.location.origin + "/api/health")
     : (host + "/api/health");
@@ -389,7 +389,7 @@ var INTENT_MOOD = {
   blocked: "sorry"
 };
 
-var TRACK_B_HOST = "https://" + ["arpibot-ai-concierge", "onrender", "com"].join(".");
+var TRACK_B_HOST = "https://" + ["track-b-ai-architecture", "onrender", "com"].join(".");
 var endpoints = [];
 if (window.location.port === "5055" || window.location.hostname.includes("arpibot")) {
   endpoints.push(window.location.origin + "/api/chat");
