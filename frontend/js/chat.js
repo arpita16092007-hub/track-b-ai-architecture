@@ -1,5 +1,7 @@
 (function () {
   const SESSION_KEY = "arpiares_chat_session";
+  const LOCAL_HISTORY_KEY = "arpiares_chat_history";
+  const ARPIBOT_URL = "https://onrender.com";
 
   function getSessionId() {
     let id = localStorage.getItem(SESSION_KEY);
@@ -13,7 +15,22 @@
   function resetSessionId() {
     const id = "chat_" + Date.now() + "_" + Math.random().toString(36).slice(2, 8);
     localStorage.setItem(SESSION_KEY, id);
+    localStorage.removeItem(LOCAL_HISTORY_KEY);
     return id;
+  }
+
+  function getLocalHistory() {
+    try {
+      return JSON.parse(localStorage.getItem(LOCAL_HISTORY_KEY) || "[]");
+    } catch {
+      return [];
+    }
+  }
+
+  function saveLocalHistory(messages) {
+    try {
+      localStorage.setItem(LOCAL_HISTORY_KEY, JSON.stringify(messages.slice(-30)));
+    } catch {}
   }
 
   function escapeChatHTML(value) {
@@ -24,6 +41,12 @@
       .replace(/"/g, "&quot;");
   }
 
+  function formatBotText(value) {
+    return escapeChatHTML(value)
+      .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+      .replace(/\n/g, "<br>");
+  }
+
   function ensureWidgetDOM() {
     let toggleBtn = document.getElementById("chat-widget-toggle");
     if (!toggleBtn) {
@@ -31,7 +54,9 @@
       toggleBtn.type = "button";
       toggleBtn.id = "chat-widget-toggle";
       toggleBtn.className = "concierge-dock";
-      toggleBtn.innerHTML = '<span class="concierge-emblem">💬</span><span class="concierge-text"><b>ARPIARES Care</b><small>Ask about delivery, returns &amp; reviews</small></span>';
+      toggleBtn.innerHTML =
+        '<span class="concierge-emblem">✨</span>' +
+        '<span class="concierge-text"><b>ARPIARES Care AI</b><small>Powered by ArpiBot · Ask anything</small></span>';
       document.body.appendChild(toggleBtn);
     }
 
@@ -44,7 +69,7 @@
       drawer.setAttribute("aria-hidden", "true");
       drawer.innerHTML =
         '<div class="chat-drawer-header">' +
-          '<div><strong>ARPIARES Care</strong><small>Store guide, order help &amp; feedback</small></div>' +
+          '<div><strong>ARPIARES Care · AI</strong><small>Generative RAG concierge, orders &amp; reviews</small></div>' +
           '<div style="display:flex;gap:6px;align-items:center;">' +
             '<button type="button" class="chat-header-btn" id="chat-open-review" title="Leave a product or website review">★ Review</button>' +
             '<button type="button" class="chat-header-btn" id="chat-widget-new">New</button>' +
@@ -62,9 +87,28 @@
           '<p id="care-fb-status" style="font-size:11px;margin:4px 0 0;color:var(--green);"></p>' +
         '</div>' +
         '<div class="chat-drawer-body" id="chat-widget-messages"></div>' +
-        '<form class="chat-drawer-form" id="chat-widget-form"><input type="text" id="chat-widget-input" placeholder="Ask about delivery, returns, warranty…" required autocomplete="off"><button type="submit" id="chat-widget-send">Send</button></form>';
+        '<form class="chat-drawer-form" id="chat-widget-form"><input type="text" id="chat-widget-input" placeholder="Ask ArpiBot about gifts, policies, or anything…" required autocomplete="off"><button type="submit" id="chat-widget-send">Send</button></form>';
       document.body.appendChild(drawer);
     }
+  }
+
+  function renderProductCards(products) {
+    if (!Array.isArray(products) || !products.length) return "";
+    return (
+      '<div class="chat-products" style="display:flex;flex-direction:column;gap:6px;margin-top:8px;">' +
+      products.slice(0, 3).map(p => {
+        const name = escapeChatHTML(p.name || p.title || "ARPIARES Item");
+        const price = p.price != null ? "₹" + escapeChatHTML(p.price) : "";
+        const category = p.category ? " · " + escapeChatHTML(p.category) : "";
+        return (
+          '<div style="padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:#fafaf8;font-size:12px;">' +
+            '<div style="font-weight:600;color:#1f2937;">' + name + '</div>' +
+            '<div style="color:var(--green);font-weight:600;margin-top:2px;">' + price + '<span style="color:#6b7280;font-weight:400;">' + category + '</span></div>' +
+          '</div>'
+        );
+      }).join("") +
+      '</div>'
+    );
   }
 
   function renderMessages(messages) {
@@ -73,8 +117,14 @@
 
     const welcomeCard =
       '<div class="chat-msg bot">' +
-        '<p>✨ Welcome to <b>ARPIARES Care</b>! Ask me anything about delivery, returns, payments, or share a product/website review.</p>' +
-        '<div class="quick-chips">  <button type="button" class="quick-chip" data-quick-ask="What are your shipping and delivery times?">Delivery Time</button>  <button type="button" class="quick-chip" data-quick-ask="What is your 7-day return and refund policy?">Returns &amp; Refunds</button>  <button type="button" class="quick-chip" data-quick-ask="Which payment modes and COD options do you accept?">Payments &amp; COD</button>  <button type="button" class="quick-chip" data-quick-ask="Do electronics come with a warranty?">Warranty</button>  <button type="button" class="quick-chip" data-quick-ask="How can I contact customer support directly?">Contact Support</button>  <button type="button" class="quick-chip" id="chip-open-review">★ Leave a Review</button></div>' +
+        '<p>✨ Welcome to <b>ARPIARES Care AI</b>! Powered by <b>ArpiBot</b>—ask me for gift ideas under your INR budget, delivery &amp; 7-day return policies, or any general question.</p>' +
+        '<div class="quick-chips">' +
+          '<button type="button" class="quick-chip" data-quick-ask="Suggest a luxury birthday gift under ₹1500">Gifts under ₹1500</button>' +
+          '<button type="button" class="quick-chip" data-quick-ask="What are your shipping and delivery times?">Delivery Time</button>' +
+          '<button type="button" class="quick-chip" data-quick-ask="What is your 7-day return and refund policy?">Returns &amp; Refunds</button>' +
+          '<button type="button" class="quick-chip" data-quick-ask="Which payment modes and COD options do you accept?">Payments &amp; COD</button>' +
+          '<button type="button" class="quick-chip" id="chip-open-review">★ Leave a Review</button>' +
+        '</div>' +
       '</div>';
 
     if (!messages || !messages.length) {
@@ -87,124 +137,158 @@
       let badge = "";
       let feedbackBar = "";
       let closingNote = "";
+      let productCards = "";
 
       if (m.role === "assistant") {
-        if (m.escalated) {
-          badge = '<span class="chat-badge escalated">Escalated to Human Support</span>';
-        } else if (typeof m.confidence === "number" && m.confidence > 0) {
-          badge = '<span class="chat-badge grounded">FAQ Match · ' + Math.round(m.confidence * 100) + '%</span>';
-        }
+        const intentLabel = m.intent ? escapeChatHTML(m.intent.replace(/_/g, " ")) : "ArpiBot AI";
+        badge = '<span class="chat-badge grounded">✨ ' + intentLabel + (m.cached ? " · Instant" : "") + '</span>';
+        productCards = renderProductCards(m.products);
 
         const upActive = m.feedback === "up" ? "active" : "";
         const downActive = m.feedback === "down" ? "active" : "";
-        feedbackBar = '<div class="chat-feedback-bar">' +
-          '<span>Helpful?</span>' +
-          '<button type="button" class="fb-btn ' + upActive + '" data-chat-fb="up" data-msg-idx="' + idx + '">👍</button>' +
-          '<button type="button" class="fb-btn ' + downActive + '" data-chat-fb="down" data-msg-idx="' + idx + '">👎</button>' +
-        '</div>';
-        closingNote = '<small class="chat-closing">Thank you for shopping with ARPIARES! <a href="feedback.html" class="chat-feedback-page-link">Share detailed feedback &amp; reviews →</a></small>';
+        feedbackBar =
+          '<div class="chat-feedback-bar">' +
+            '<span>Helpful?</span>' +
+            '<button type="button" class="fb-btn ' + upActive + '" data-chat-fb="up" data-msg-idx="' + idx + '">👍</button>' +
+            '<button type="button" class="fb-btn ' + downActive + '" data-chat-fb="down" data-msg-idx="' + idx + '">👎</button>' +
+          '</div>';
+        closingNote = '<small class="chat-closing">Powered by ArpiBot RAG · <a href="feedback.html" class="chat-feedback-page-link">Share detailed review →</a></small>';
       } else if (m.role === "admin") {
         badge = '<span class="chat-badge human">Human Agent Reply</span>';
         closingNote = '<small class="chat-closing">🌿 Warm regards, ARPIARES Care Team ✨</small>';
       }
 
-      return '<div class="chat-msg ' + roleClass + '">' +
-        badge +
-        '<p>' + escapeChatHTML(m.text) + '</p>' +
-        closingNote +
-        feedbackBar +
-      '</div>';
+      return (
+        '<div class="chat-msg ' + roleClass + '">' +
+          badge +
+          '<p>' + (m.role === "user" ? escapeChatHTML(m.text) : formatBotText(m.text)) + '</p>' +
+          productCards +
+          closingNote +
+          feedbackBar +
+        '</div>'
+      );
     }).join("");
 
     body.scrollTop = body.scrollHeight;
   }
 
-  async function loadChatHistory() {
-    try {
-      const data = await apiRequest("/api/support/chat/" + encodeURIComponent(getSessionId()));
-      renderMessages(data.messages || []);
-    } catch {
-      renderMessages([]);
+  async function callArpiBotAPI(payload) {
+    const token = localStorage.getItem("token") || localStorage.getItem("arpibot_jwt") || "";
+    const endpoint = typeof window !== "undefined" && (window.location.port === "5055" || window.location.hostname === "localhost")
+      ? "http://localhost:5055/api/chat"
+      : ARPIBOT_URL;
+
+    const response = await fetch(endpoint, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...(token ? { Authorization: "Bearer " + token } : {})
+      },
+      body: JSON.stringify(payload)
+    });
+
+    const data = await response.json();
+    if (!response.ok) {
+      throw new Error(data.error || data.message || "ArpiBot could not respond right now.");
     }
+    return data;
+  }
+
+  async function loadChatHistory() {
+    renderMessages(getLocalHistory());
   }
 
   async function sendChatMessage(text) {
     const input = document.getElementById("chat-widget-input");
     const sendBtn = document.getElementById("chat-widget-send");
-    const body = document.getElementById("chat-widget-messages");
-    const user = typeof getUser === "function" ? getUser() : null;
-
-    if (input) input.value = "";
-    if (sendBtn) sendBtn.disabled = true;
-
-    body.insertAdjacentHTML(
-      "beforeend",
-      '<div class="chat-msg user"><p>' + escapeChatHTML(text) + '</p></div>' +
-      '<div class="chat-msg bot" id="chat-typing"><p>Checking ARPIARES knowledge base… ✨</p></div>'
-    );
-    body.scrollTop = body.scrollHeight;
-
-    try {
-      const data = await apiRequest("/api/support/chat", {
-        method: "POST",
-        body: JSON.stringify({
-          sessionId: getSessionId(),
-          message: text,
-          customerName: user?.name || "Guest Shopper",
-          customerEmail: user?.email || ""
-        })
-      });
-      renderMessages(data.messages || []);
-    } catch (err) {
-      document.getElementById("chat-typing")?.remove();
-      body.insertAdjacentHTML(
-        "beforeend",
-        '<div class="chat-msg bot"><span class="chat-badge escalated">Notice</span><p>' + escapeChatHTML(err.message) + '</p></div>'
-      );
-    } finally {
-      if (sendBtn) sendBtn.disabled = false;
-      input?.focus();
-    }
-  }
-
-  function initCareWidget() {
-    ensureWidgetDOM();
-    const toggleBtn = document.getElementById("chat-widget-toggle");
-    const headerBtn = document.getElementById("header-support-btn");
-    const drawer = document.getElementById("chat-widget-drawer");
-    const closeBtn = document.getElementById("chat-widget-close");
-    const newChatBtn = document.getElementById("chat-widget-new");
-    const form = document.getElementById("chat-widget-form");
-    const input = document.getElementById("chat-widget-input");
-
-    async function openDrawer() {
-      drawer.classList.add("open");
-      drawer.setAttribute("aria-hidden", "false");
-      await loadChatHistory();
-      input?.focus();
-    }
-
-    toggleBtn?.addEventListener("click", async () => {
-      if (drawer.classList.contains("open")) {
-        drawer.classList.remove("open");
-        drawer.setAttribute("aria-hidden", "true");
-      } else {
-        await openDrawer();
-      }
-    });
-
-    headerBtn?.addEventListener("click", openDrawer);
-    closeBtn?.addEventListener("click", () => {
-      drawer.classList.remove("open");
-      drawer.setAttribute("aria-hidden", "true");
-    });
-    newChatBtn?.addEventListener("click", () => {
-      resetSessionId();
-      renderMessages([]);
-      input?.focus();
-    });
-    form?.addEventListener("submit", async e => {
-      e.preventDefault();
+const body = document.getElementById("chat-widget-messages");
+const user = typeof getUser === "function" ? getUser() : null;
+if (input) input.value = "";
+if (sendBtn) sendBtn.disabled = true;
+const history = getLocalHistory();
+history.push({ role: "user", text });
+saveLocalHistory(history);
+renderMessages(history);
+body.insertAdjacentHTML(
+"beforeend",
+'✨ ArpiBot is thinking & searching catalog…'
+);
+body.scrollTop = body.scrollHeight;
+try {
+const data = await callArpiBotAPI({
+sessionId: getSessionId(),
+message: text,
+customerName: user?.name || "Guest Shopper",
+customerEmail: user?.email || ""
+});
+const resultObj = data.result || data;
+const replyText = resultObj.reply || data.reply || data.answer || data.message || "I am here to help!";
+const sources = Array.isArray(data.retrievedSources) ? data.retrievedSources : [];
+const productHits = sources
+.filter(s => s.type === "product" && s.score > 0.35)
+.map(s => ({
+name: s.title,
+price: s.metadata?.price_inr,
+category: s.metadata?.category
+}));
+history.push({
+role: "assistant",
+text: replyText,
+intent: resultObj.intent || data.intent || "ai_concierge",
+products: productHits.length ? productHits : (data.products || []),
+cached: Boolean(data.cached)
+});
+saveLocalHistory(history);
+renderMessages(history);
+} catch (err) {
+document.getElementById("chat-typing")?.remove();
+history.push({
+role: "assistant",
+text: err.message || "Sorry, ARPIARES Care AI hit a temporary connection snag. Please try again.",
+intent: "notice"
+});
+saveLocalHistory(history);
+renderMessages(history);
+} finally {
+if (sendBtn) sendBtn.disabled = false;
+input?.focus();
+}
+}
+function initCareWidget() {
+ensureWidgetDOM();
+const toggleBtn = document.getElementById("chat-widget-toggle");
+const headerBtn = document.getElementById("header-support-btn");
+const drawer = document.getElementById("chat-widget-drawer");
+const closeBtn = document.getElementById("chat-widget-close");
+const newChatBtn = document.getElementById("chat-widget-new");
+const form = document.getElementById("chat-widget-form");
+const input = document.getElementById("chat-widget-input");
+async function openDrawer() {
+drawer.classList.add("open");
+drawer.setAttribute("aria-hidden", "false");
+await loadChatHistory();
+input?.focus();
+}
+toggleBtn?.addEventListener("click", async () => {
+if (drawer.classList.contains("open")) {
+drawer.classList.remove("open");
+drawer.setAttribute("aria-hidden", "true");
+} else {
+await openDrawer();
+}
+});
+headerBtn?.addEventListener("click", openDrawer);
+closeBtn?.addEventListener("click", () => {
+drawer.classList.remove("open");
+drawer.setAttribute("aria-hidden", "true");
+});
+newChatBtn?.addEventListener("click", () => {
+resetSessionId();
+renderMessages([]);
+input?.focus();
+});
+form?.addEventListener("submit", async e => {
+e.preventDefault();
 const text = input.value.trim();
 if (text) await sendChatMessage(text);
 });
@@ -248,16 +332,23 @@ if (statusEl) statusEl.textContent = err.message;
 }
 const fbBtn = e.target.closest("[data-chat-fb]");
 if (fbBtn) {
+const idx = Number(fbBtn.dataset.msgIdx);
+const feedback = fbBtn.dataset.chatFb;
+const history = getLocalHistory();
+if (history[idx]) {
+history[idx].feedback = feedback;
+saveLocalHistory(history);
+renderMessages(history);
+}
 try {
-const data = await apiRequest("/api/support/chat/feedback", {
+await apiRequest("/api/support/chat/feedback", {
 method: "POST",
 body: JSON.stringify({
 sessionId: getSessionId(),
-messageIndex: Number(fbBtn.dataset.msgIdx),
-feedback: fbBtn.dataset.chatFb
+messageIndex: idx,
+feedback
 })
 });
-renderMessages(data.messages || []);
 } catch {}
 }
 });

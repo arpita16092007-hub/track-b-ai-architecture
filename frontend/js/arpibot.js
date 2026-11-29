@@ -382,11 +382,26 @@ feed.scrollTop = feed.scrollHeight;
 
 var INTENT_MOOD = {
   greeting: "welcome",
+  welcome: "welcome",
   product_search: "excited",
+  recommendation: "excited",
+  catalog: "helping",
   store_policy: "explaining",
+  policy: "explaining",
   order_tracking: "working",
+  order: "working",
+  general_question: "winking",
+  general_knowledge: "winking",
+  general: "helping",
+  feedback: "happy",
+  review: "happy",
+  support: "sad",
+  complaint: "sad",
+  escalation: "sad",
   out_of_scope: "confused",
-  blocked: "sorry"
+  clarify: "confused",
+  blocked: "sorry",
+  error: "sorry"
 };
 
 var TRACK_B_HOST = "https://" + ["track-b-ai-architecture", "onrender", "com"].join(".");
@@ -436,7 +451,8 @@ for (var i = 0; i < endpoints.length; i++) {
     if (resp.ok && data && data.success && data.result) {
       typingEl.remove();
       var intent = data.result.intent || "store_policy";
-      var mood = INTENT_MOOD[intent] || "happy";
+      var rawMood = String(data.result.mood || "").toLowerCase().trim();
+      var mood = STATES[rawMood] ? rawMood : (INTENT_MOOD[intent] || "happy");
       var replyNodes = [el("p", { text: data.result.reply })];
 
       var sources = Array.isArray(data.retrievedSources) ? data.retrievedSources : [];
