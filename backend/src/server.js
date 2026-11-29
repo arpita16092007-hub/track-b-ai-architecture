@@ -3,11 +3,18 @@ const fs = require('fs');
 const path = require('path');
 const express = require('express');
 const cors = require('cors');
+const multer = require('multer');
 const { GoogleGenAI } = require('@google/genai');
+const { parseUserInput } = require('./utils/inputParser');
 
 const app = express();
 app.use(cors());
 app.use(express.json());
+
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 5 * 1024 * 1024 } // 5 MB max
+});
 
 const SYSTEM_PROMPT = fs.readFileSync(
   path.join(__dirname, 'prompts', 'arpibot-system.txt'),
@@ -33,7 +40,7 @@ async function getGroqModel(groqHost) {
   const ids = (data.data || [])
     .map(m => m.id)
     .filter(id => !id.includes('whisper') && !id.includes('guard') && !id.includes('tts'));
-  cachedGroqModel = ids[0] || 'llama-3.1-8b-instant';
+  cachedGroqModel = ids || 'llama-3.1-8b-instant';
   return cachedGroqModel;
 }
 
@@ -83,9 +90,9 @@ async function generateStructuredReply(userMessage) {
       })
     });
     const raw = await res.json();
-    if (res.ok && raw.choices && raw.choices[0] && raw.choices[0].message) {
+    if (res.ok && raw.choices && raw.choices && raw.choices.message) {
       return {
-        data: extractJSON(raw.choices[0].message.content),
+        data: extractJSON(raw.choices.message.content),
         provider: 'groq:' + modelId
       };
     }
@@ -96,7 +103,20 @@ async function generateStructuredReply(userMessage) {
 }
 
 app.get('/api/health', (req, res) => {
-  res.json({ status: 'ok', milestone: 18, structuredJson: true });
+  res.json({ status: 'ok', milestone: 19, endpoints: ['/api/chat', '/api/parse-input'] });
+});
+
+// Milestone 19: File (.pdf/.txt) or raw text parsing endpoint
+app.post('/api/parse-input', upload.single('file'), async (req, res) => {
+  try {
+    const parsed = await parseUserInput({
+      file: req.file,
+      text: req.body ? req.body.text : undefined
+    });
+    res.json({ success: true, ...parsed });
+  } catch (error) {
+    res.status(400).json({ success: false, error: error.message });
+  }
 });
 
 app.post('/api/chat', async (req, res) => {
@@ -115,5 +135,5 @@ app.post('/api/chat', async (req, res) => {
 
 const PORT = process.env.PORT || 5055;
 app.listen(PORT, () => {
-  console.log('ArpiBot AI (Structured JSON) running on http://localhost:' + PORT);
+  console.log('ArpiBot AI server running on http://localhost:' + PORT);
 });
