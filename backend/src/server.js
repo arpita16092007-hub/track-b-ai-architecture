@@ -51,6 +51,46 @@ const liveOrderSchema = new mongoose.Schema({
 }, { strict: false });
 const LiveOrder = mongoose.models.Order || mongoose.model('Order', liveOrderSchema);
 
+
+const liveProductSchema = new mongoose.Schema({
+  name: String,
+  category: String,
+  price: Number,
+  stock: Number,
+  description: String
+}, { strict: false });
+const LiveProduct = mongoose.models.Product || mongoose.model('Product', liveProductSchema);
+
+async function fetchLiveCatalogContext(messageText) {
+  if (mongoose.connection.readyState !== 1) return [];
+  try {
+    const budgetMatch = messageText.toLowerCase().match(/(?:under|below|less than|within|budget)\s*(?:rs\.?|inr|₹)?\s*(\d+)/);
+    const query = {};
+    if (budgetMatch) query.price = { $lte: Number(budgetMatch) };
+    const products = await LiveProduct.find(query).limit(12).lean();
+    if (!products.length) return [];
+
+    const words = messageText.toLowerCase().split(/\W+/).filter(w => w.length > 2);
+    const scored = products.map(p => {
+      const hay = ((p.name || '') + ' ' + (p.category || '') + ' ' + (p.description || '')).toLowerCase();
+      let hits = 0;
+      words.forEach(w => { if (hay.includes(w)) hits += 1; });
+      const score = budgetMatch ? Math.max(0.65, 0.5 + hits * 0.15) : (hits > 0 ? 0.5 + hits * 0.15 : 0.25);
+      return {
+        id: String(p._id),
+        type: 'product',
+        title: p.name,
+        score: Math.min(0.99, score),
+        metadata: { category: p.category || 'ARPIARES', price_inr: p.price || 0, stock: typeof p.stock === 'number' ? p.stock : 10 },
+        text: p.name + ' (' + (p.category || 'ARPIARES') + ') — Price: ₹' + p.price + ', Stock: ' + (p.stock ?? 10) + '. ' + (p.description || '')
+      };
+    });
+    return scored.filter(s => s.score >= 0.45).sort((a, b) => b.score - a.score).slice(0, 3);
+  } catch (e) {
+    return [];
+  }
+}
+
 async function fetchLiveOrderContext(userObj, messageText) {
   if (mongoose.connection.readyState !== 1) return null;
   try {
@@ -171,12 +211,15 @@ function buildInstantRagFallback(userMessage, retrievedChunks) {
   };
 }
 
-async function generateGroundedReply(userMessage, retrievedChunks) {
+async function generateGroundedReply(userMessage, retrievedChunks, historyTurns = []) {
+  const historyBlock = Array.isArray(historyTurns) && historyTurns.length
+    ? 'RECENT CONVERSATION:\n' + historyTurns.slice(-4).map(t => (t.role === 'user' ? 'Customer: ' : 'ArpiBot: ') + t.text).join('\n') + '\n\n'
+    : '';
   const contextBlock = retrievedChunks
     .map((c, i) => `(${i + 1}) ${c.type.toUpperCase()}: ${c.text}`)
     .join('\n');
 
-  const userPromptWithContext = `RETRIEVED STORE CONTEXT:\n${contextBlock}\n\nUSER MESSAGE:\n${userMessage}`;
+  const userPromptWithContext = `${historyBlock}RETRIEVED STORE CONTEXT:\n${contextBlock}\n\nUSER MESSAGE:\n${userMessage}`;
   const fullPrompt = `${SYSTEM_PROMPT}\n\n${userPromptWithContext}`;
 
   if (process.env.GEMINI_API_KEY) {
@@ -335,18 +378,21 @@ app.post('/api/chat', optionalAuth, async (req, res) => {
     const message = guard.sanitized;
 
     // Milestone 27: Response cache lookup
-    const cached = getCachedResponse(message);
+    const isPersonalOrderQuery = /order|track|status|my /i.test(message);
+    const cached = isPersonalOrderQuery ? null : getCachedResponse(message);
     if (cached) {
       logUsage({ userId, cached: true });
       return res.json({ ...cached, cached: true });
     }
 
-    const retrievedSources = await retrieveContext(message, 3);
+    const staticSources = await retrieveContext(message, 3);
+    const liveCatalogHits = await fetchLiveCatalogContext(message);
+    const retrievedSources = liveCatalogHits.length ? [...liveCatalogHits, ...staticSources.filter(s => s.type !== 'product')].slice(0, 4) : staticSources;
     const liveOrderChunk = await fetchLiveOrderContext(req.user, message);
     if (liveOrderChunk) retrievedSources.unshift(liveOrderChunk);
     let data, provider;
     try {
-      const out = await generateGroundedReply(message, retrievedSources);
+      const out = await generateGroundedReply(message, retrievedSources, req.body && req.body.history);
       data = out.data;
       provider = out.provider;
     } catch (_) {
