@@ -1,84 +1,47 @@
-# ARPIARES Ecommerce Frontend
+# ARPIARES Ecommerce Frontend (v2.0.0)
 
-This is a plain HTML, CSS and JavaScript frontend designed to use the existing Express backend in `backend/`.
+This is a plain HTML, CSS, and JavaScript frontend (`frontend/`) served directly by the Track B Express backend (`backend/src/server.js`) and integrated with **ArpiBot AI** and **ARPIARES Care**.
 
-## 1. Start the backend
+## 1. Start the backend (serves both API & Frontend)
 
-In VS Code Terminal 1:
+In your terminal:
 
 ```bash
 cd backend
-npm run dev
+npm install
+npm start
 ```
 
-Your backend should be available at `http://localhost:5050`.
+Your backend and storefront are available together at `http://localhost:5055`.
 
-## 2. Enable CORS in the backend (required for Live Server)
+## 2. CORS & Track A Proxy
 
-Your current `backend/server.js` does not show CORS middleware. Add this code immediately after `const app = express();` and before `app.use(express.json());`:
-
-```js
-app.use((req, res, next) => {
-    res.header("Access-Control-Allow-Origin", "http://127.0.0.1:5500");
-    res.header("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
-    res.header("Access-Control-Allow-Headers", "Content-Type, Authorization");
-
-    if (req.method === "OPTIONS") {
-        return res.sendStatus(204);
-    }
-
-    next();
-});
-```
-
-If your Live Server opens `http://localhost:5500` instead, change the allowed origin to that exact origin. Do not use `*` for an authenticated production app. Restart the backend after saving `server.js`.
+- **CORS is already enabled** in `backend/src/server.js` via `app.use(cors())` — no manual CORS edits are required.
+- Storefront routes (`/api/auth/*`, `/api/products*`, `/api/categories*`, `/api/cart*`, `/api/orders*`, `/api/feedback*`, `/uploads/*`) are automatically proxied by `backend/src/server.js` to the Track A Render service, while AI routes (`/api/chat`, `/api/chat-feedback`, `/api/history`, `/api/parse-input`, `/api/usage`, `/api/health`) run directly on Track B.
 
 ## 3. Open the frontend
 
-Open this `frontend` folder in VS Code. Install/use the free Live Server extension if you already have it, then right-click `index.html` and choose **Open with Live Server**.
+- **Recommended:** Visit `http://localhost:5055` directly in your browser (served statically by Express).
+- **Optional (Live Server on port 5500):** `frontend/js/arpibot.js` and `frontend/js/chat.js` automatically route `/api/chat` requests to `http://localhost:5055/api/chat` when running locally.
 
-The frontend files are static and need no npm install or paid service.
+## 4. Key Frontend Pages & AI Scripts
 
-## 4. API configuration
+- `frontend/index.html` — Storefront home with floating ArpiBot mascot widget (`js/arpibot.js`)
+- `frontend/care.html` — Generative AI **ARPIARES Care** page (`js/chat.js`)
+- `frontend/categories.html`, `frontend/wishlist.html`, `frontend/profile.html`, `frontend/feedback.html`, `frontend/admin.html` — Full storefront & Admin Control Room views
 
-The base URL is in `js/api.js`:
+## 5. Backend Endpoints Used
 
-```js
-const API_BASE = "http://localhost:5050";
-```
+- `GET /api/health` — Health check (`status: "ok"`, `milestonesCompleted: 29`)
+- `POST /api/chat` — ArpiBot & ARPIARES Care grounded AI endpoint (`message`, `history`, `sessionId`)
+- `GET /api/history` — Saved user chat history (requires JWT)
+- `POST /api/chat-feedback` & `GET /api/chat-feedback` — Persistent chat feedback for Admin Dashboard
+- `POST /api/auth/signup`, `POST /api/auth/login`, `GET /api/auth/profile` — Proxied to Track A
+- `GET /api/products`, `GET /api/categories`, `POST /api/cart/add`, `GET /api/cart`, `POST /api/orders/checkout` — Proxied to Track A
 
-Change it only if your backend uses a different address or port.
+## 6. Quick Verification Sequence
 
-## 5. Existing backend routes used
-
-- `POST /api/auth/signup` — name, email, password
-- `POST /api/auth/login` — email, password; stores returned JWT in localStorage
-- `GET /api/auth/profile`
-- `GET /api/products?limit=100`
-- `GET /api/products/:id`
-- `GET /api/categories`
-- `POST /api/cart/add` — productId, quantity
-- `GET /api/cart`
-- `POST /api/orders/checkout` — deliveryAddress
-- `POST /api/products` and `DELETE /api/products/:id` — admin only
-- `POST /api/categories` — admin only
-
-## 6. Current backend limitations
-
-The provided backend code does not currently include:
-- Wishlist endpoints
-- Admin endpoint to list all orders
-- Admin endpoint to update an order's status
-- Customer list/statistics endpoints
-
-The wishlist icon is therefore only a notice, and the admin dashboard deliberately does not invent order/customer data. These can be implemented in the backend as a later task.
-
-## 7. Test sequence
-
-1. Confirm `GET http://localhost:5050/health` returns status OK.
-2. Open the frontend through Live Server (not by double-clicking the HTML file).
-3. Create a customer account and sign in.
-4. Confirm products and categories load.
-5. Add a product to the cart.
-6. Open the cart and place a test order with a test address.
-7. For admin testing, sign in with an account whose database role is `admin`.
+1. Confirm `GET http://localhost:5055/api/health` returns `{"status":"ok","milestonesCompleted":29,...}`.
+2. Open `http://localhost:5055` in your browser.
+3. Click the floating ArpiBot mascot or open `care.html` to test product search, store policy, order tracking, and general questions.
+4. Sign in or create a customer account to test live order tracking and persistent MongoDB chat history.

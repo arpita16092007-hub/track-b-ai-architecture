@@ -1,30 +1,43 @@
-# System Architecture — ArpiBot AI (E-Commerce Store Assistant)
+# System Architecture — ArpiBot AI (v2.0.0 Final Update)
 
 ## 1. Project Overview
 - **Track:** Track B (AI Application & System Design)
+- **Version:** `v2.0.0` (Milestone 29 Completed)
 - **Project Name:** ArpiBot AI — Intelligent E-Commerce Store & RAG Assistant
-- **Objective:** Help online shoppers discover products through natural language search, track live orders, and get instant answers on store shipping and return policies without hallucinated prices or stock counts.
-- **Tech Stack:** Node.js / FastAPI (Backend), OpenAI / Gemini API (LLM & Embeddings), ChromaDB / Pinecone (Vector Database), MongoDB / PostgreSQL (Orders DB), Vanilla JS / React (Storefront UI).
+- **Objective:** Help online shoppers discover products through natural language search, track live orders, get instant answers on store shipping and return policies without hallucinated prices or stock counts, and answer general shopping/styling questions safely.
+- **Implemented Tech Stack:**
+  - **Backend:** Node.js + Express 5 (`backend/src/server.js`, port `5055`)
+  - **LLM & Fallback Chain:** Google Gemini (`gemini-3.8-flash` via `@google/genai`) → Groq OpenAI-compatible API → Instant local RAG engine (`rag-instant-engine`)
+  - **Vector Store & RAG:** Local JSON vector index (`backend/data/vector-store.json`) with cosine similarity + live MongoDB catalog sync (`LiveProduct`) and INR price/stock filtering
+  - **Database:** MongoDB Atlas via Mongoose (shared Track A cluster for `Orders`, `Products`, `ChatHistory`, and `ChatFeedback`)
+  - **Frontend:** Vanilla HTML, CSS, and JavaScript (`frontend/`) featuring the ARPIARES storefront, floating ArpiBot mascot widget (`js/arpibot.js`), and generative AI **ARPIARES Care** (`care.html` + `js/chat.js`)
 
 ---
 
 ## 2. Input → Processing → Output (IPO) Flow
 
 ### A. Input Layer
-1. **Customer Query:** Natural language message entered in the storefront chat widget (e.g., *"Suggest luxury gifts under ₹1500"* or *"Where is my order #ARP-1042?"*).
-2. **Session & Context Metadata:** Optional user auth token (for order verification) and the last 4 messages of conversation history.
+1. **Customer Query:** Natural language message entered in the floating ArpiBot widget or the ARPIARES Care page (e.g., *"Suggest luxury gifts under ₹1500"* or *"Where is my order?"*).
+2. **Session & Context Metadata:** Optional JWT auth token (`optionalAuth` for live order verification), `sessionId`, and up to the last 4 turns of conversation `history`.
 
 ### B. Processing Layer
-1. **Input Guardrail & Sanitizer:** Validates message length, blocks prompt-injection patterns, and strips sensitive personal data.
-2. **Intent Router (Classifier):** Classifies the user message into one of three execution paths:
-   - **Product Discovery Intent:** Converts the query into a vector embedding and performs hybrid search (semantic similarity + price/category metadata filters) on the Product Vector Store.
-   - **Order Tracking Intent:** Extracts the Order ID, queries the read-only Orders Database, and fetches real-time delivery status.
-   - **Store Policy Intent:** Searches the Store Policy Knowledge Base for shipping, COD, warranty, and return rules.
-3. **Context Assembler & LLM Generation:** Combines retrieved database records/chunks with strict system instructions so the LLM generates an accurate, grounded response.
+1. **Rate Limiter & Cache (`backend/src/utils/costControl.js`):** Enforces per-user/IP rate limits and serves cached responses for non-dynamic static/FAQ queries.
+2. **Input Guardrail & Sanitizer (`backend/src/utils/guardrail.js`):** Validates message length (`>= 2` chars), blocks prompt-injection and XSS patterns before any LLM call, and sanitizes input.
+3. **Hybrid Context Retrieval:**
+   - **Static Vector Store (`backend/src/rag/retriever.js`):** Cosine similarity search over `vector-store.json` (products + `store-policies.txt`).
+   - **Live MongoDB Catalog (`fetchLiveCatalogContext`):** Queries `LiveProduct` with parsed INR price ranges (`under`, `above`, `between`) and stock availability.
+   - **Live Order Tracking (`fetchLiveOrderContext`):** Queries `LiveOrder` for authenticated users or 24-character Order IDs.
+4. **Prompt & LLM Generation (`backend/src/prompts/arpibot-system.txt`):** Combines recent conversation history and retrieved store context with strict JSON schema instructions, routing across:
+   - `greeting` / `goodbye`
+   - `product_search`
+   - `store_policy`
+   - `order_tracking`
+   - `general_answer`
 
 ### C. Output Layer
-1. **Output Validator & Formatter:** Formats the response into a structured JSON object (`replyText`, `moodState`, `matchedProducts[]`, `suggestedChips[]`).
-2. **Frontend UI Rendering:** Displays the assistant's reply, updates the chat mascot mood, and renders clickable product cards with live INR pricing.
+1. **JSON Extractor & Validator (`extractJSON`):** Parses structured JSON output containing `intent`, `reply`, `matched_items[]`, and `suggested_chips[]`.
+2. **Persistence & Telemetry:** Saves the conversation turn to `ChatHistory` (`backend/src/models/ChatHistory.js`) and logs usage/cache stats (`/api/usage`).
+3. **Frontend UI Rendering:** Displays the assistant's reply, updates the ArpiBot mascot mood expression, and renders clickable product cards and quick-reply chips.
 
 ---
 
@@ -36,28 +49,29 @@
 ### Interactive Flowchart (Mermaid)
 ```mermaid
 flowchart TD
-    U[Customer on Storefront UI] -->|1. Chat Query + Session Token| API[API Gateway / Express or FastAPI]
-    API --> G[Input Guardrail & Sanitizer]
-    G --> R{Intent Router}
+    U[Customer on Storefront / Care UI] -->|1. Query + JWT + History| API[Express 5 Server :5055]
+    API --> RL[Rate Limiter & Response Cache]
+    RL -->|Cache Hit| U
+    RL -->|Cache Miss| G[Input Guardrail & Sanitizer]
+    G --> RET{Hybrid Retriever}
 
-    R -->|Product Search| EMB[Embedding Model]
-    EMB --> VDB[(Product Vector Store)]
-    VDB -->|Top-K Products + Metadata| CTX[Context Builder]
+    RET -->|Cosine Similarity| VDB[(vector-store.json)]
+    RET -->|Price / Stock Query| PDB[(MongoDB LiveProduct)]
+    RET -->|Order ID / Auth| ODB[(MongoDB LiveOrder)]
 
-    R -->|Order Tracking| ODB[(Orders & Users DB)]
-    ODB -->|Live Order Status| CTX
+    VDB --> CTX[Context Assembler]
+    PDB --> CTX
+    ODB --> CTX
 
-    R -->|Store Policies| FAQ[(Policy Knowledge Base)]
-    FAQ -->|Relevant Policy Chunks| CTX
-
-    CTX --> LLM[LLM Response Generator]
-    LLM --> OUT[Output Validator & JSON Formatter]
-    OUT -->|2. Reply + Mood + Product Cards| U
+    CTX --> LLM[Gemini 3.8 Flash / Groq / Instant RAG Fallback]
+    LLM --> OUT[JSON Extractor & Persistence]
+    OUT -->|2. Reply + Intent + Chips + Products| U
 ```
 
 ---
 
 ## 4. Error Handling & Edge Cases
-- **No Matching Products:** Returns polite fallback message with top-selling category suggestions instead of inventing products.
-- **Invalid Order ID:** Prompts the user to double-check their 6-character order reference without exposing internal database errors.
-- **API Timeout / Rate Limit:** Displays a graceful retry message and falls back to quick-action FAQ chips.
+- **Upstream LLM Timeout / Failure:** Automatically falls back from Gemini (`2500ms` timeout) to Groq (`8000ms` timeout) and finally to `buildInstantRagFallback` (`rag-instant-engine`) so the user always receives a grounded reply.
+- **No Matching Products:** Returns a polite fallback message or general guidance without inventing prices or products.
+- **MongoDB Offline:** Gracefully falls back to local JSON persistence and `vector-store.json` without crashing.
+- **Malicious / Invalid Input:** Blocked at the guardrail layer with HTTP `400` (`blocked: true`) before consuming LLM tokens.
